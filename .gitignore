@@ -6,6 +6,9 @@
 # Dependencies
 node_modules/
 
+# Site build and local Worker state
+/.cloudflare/
+
 # Eval results from recorded replies
 /evals/results/mock.*
 
