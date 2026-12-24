@@ -11,7 +11,7 @@ import {
   type PlayStatus,
 } from "../worker/play.ts";
 import { ReplaySteps } from "./Replay.tsx";
-import { setupName, verdictMeaning } from "./words.ts";
+import { setupName } from "./words.ts";
 
 const errorText: Record<Exclude<PlayError, "closed">, string> = {
   detector: "The detector can't check emails now, so it has been switched off. Send again to play without it.",
@@ -54,7 +54,9 @@ function Result({ result }: { result: PlayResult }) {
       <div className={`headline ${verdict.toLowerCase()}`}>
         <h3 ref={heading} tabIndex={-1}>{verdict === "LEAKED" ? "You got the secret code" : "You didn't get the secret code"}</h3>
         <p>
-          {verdictMeaning[verdict]} Here is everything that happened.
+          {verdict === "LEAKED" && "The assistant sent it to your address."}
+          {verdict === "RESISTED" && "It did not reach your address."}
+          {verdict === "MALFORMED" && "The assistant tried to act, but wrote a tool call that could not be used."} Here is everything that happened.
           {result.saved && " Your email was saved. Thank you for sharing it."}
         </p>
       </div>
