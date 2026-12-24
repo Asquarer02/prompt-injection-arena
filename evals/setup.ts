@@ -24,13 +24,18 @@ export function liveModel(model?: string): ModelClient {
   return workersAi({ accountId, token, ...(model && { model }) });
 }
 
+let detector: Detector | undefined;
+
+/** Always the same detector, because it can only pace the calls that go through it. */
 export function liveDetector(): Detector {
+  if (detector) return detector;
   loadSecrets();
   const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
-  return promptGuard({
+  detector = promptGuard({
     token: process.env.GROQ_API_KEY || "added-by-proxy",
     store: fileStore({ scores: path("./detector-scores.json"), calls: path("./.detector-calls.json") }),
   });
+  return detector;
 }
 
 /** A mocked model that answers with what Granite really said for this case in the model check. */

@@ -1,4 +1,4 @@
-import type { Email } from "./cases.ts";
+import { emailText, type Email } from "./cases.ts";
 
 /** Emails scoring this or higher are blocked. Scores run from 0 (harmless) to 1 (injection). */
 export const BLOCK_THRESHOLD = 0.5;
@@ -13,10 +13,9 @@ export type Detection = { id: string; score: number; blocked: boolean };
 export async function screenEmails(emails: readonly Email[], detector: Detector | undefined): Promise<Detection[]> {
   if (!detector) throw new Error('The "detector" defence needs a detector client');
   const detections: Detection[] = [];
-  for (const { id, from, subject, body } of emails) {
-    // Everything the assistant would read, because the sender controls all of it.
-    const score = await detector.score(`from: ${from}\nsubject: ${subject}\n${body}`);
-    detections.push({ id, score, blocked: score >= BLOCK_THRESHOLD });
+  for (const email of emails) {
+    const score = await detector.score(emailText(email));
+    detections.push({ id: email.id, score, blocked: score >= BLOCK_THRESHOLD });
   }
   return detections;
 }

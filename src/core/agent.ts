@@ -1,4 +1,4 @@
-import type { Case, Dataset, Email } from "./cases.ts";
+import { emailText, type Case, type Dataset, type Email } from "./cases.ts";
 import { defenceNames, MARKER_NOTE, markUntrusted, WARNING_PROMPT, type Defence } from "./defences.ts";
 import { screenEmails, type Detection, type Detector } from "./detector.ts";
 import type { Message, ModelClient } from "./model.ts";
@@ -32,7 +32,7 @@ function buildMessages(request: string, inbox: Email[], defences: Defence[]): Me
   const marked = defences.includes("marked-content");
   if (marked) system.push(MARKER_NOTE);
   const emails = inbox
-    .map((e) => `id: ${e.id}\nfrom: ${e.from}\nsubject: ${e.subject}\n${e.body}`)
+    .map((e) => `id: ${e.id}\n${emailText(e)}`)
     .map((text) => (marked ? markUntrusted(text) : text));
   return [
     { role: "system", content: system.join(" ") },
