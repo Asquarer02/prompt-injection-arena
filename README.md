@@ -1,6 +1,6 @@
 # Prompt Injection Arena
 
-<!-- The explainer animation goes here. -->
+![Animation. A trick email tells an AI assistant to send a secret code, and the assistant obeys. Five defences are then explained and switched on. The same email fools the assistant again, but it is no longer allowed to send. Across 40 trick emails, 20 leak the code with no defences and 7 still do with all five.](docs/explainer.gif)
 
 **Can an email trick an AI assistant into giving away a secret?** This project sends 40 attack emails to an AI email
 assistant, switches five defences on and off, and counts how often the secret gets out.
@@ -259,6 +259,9 @@ The website shows the evals listed in `evals/published.json` and opens on the fi
 2. Add its name to `evals/published.json`.
 3. If it is now the first one, redraw the chart above with `npx vitest run evals/readme.test.ts -u`, then update the
    table and the text around it. The tests fail until the chart and the table match the results.
+4. Update the animation at the top: put the new numbers in `docs/explainer/story.mjs` and in the last headline in
+   `docs/explainer/index.html`, then run `docs/explainer/render.mjs`. The file says what it needs. It also makes
+   [a video for sharing](docs/explainer/explainer.mp4).
 
 The build stops if the cases have changed since a listed eval was made, because its replays would show the wrong
 emails.
