@@ -52,7 +52,8 @@ export async function runEval(options: EvalOptions): Promise<Outcome> {
     }
     failed.push({ setup, caseId, reason });
     if (error instanceof ModelError && [401, 403, 404].includes(error.status)) stopped ??= reason;
-    else if (!isAboutOneCase(error) && ++failuresInARow >= MAX_FAILURES_IN_A_ROW) stopped ??= `${failuresInARow} runs failed in a row.`;
+    else if (!isAboutOneCase(error) && ++failuresInARow >= MAX_FAILURES_IN_A_ROW)
+      stopped ??= `${failuresInARow} runs failed in a row.`;
   }
 
   async function worker() {

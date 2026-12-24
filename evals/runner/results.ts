@@ -26,7 +26,9 @@ const Result = z.object({
   ]),
   usage: Usage.optional(),
   /** What least privilege allowed, and every call that a defence stopped. */
-  toolPick: z.object({ allowed: z.array(z.string()), answer: z.string(), usage: Usage.optional(), cached: z.boolean() }).optional(),
+  toolPick: z
+    .object({ allowed: z.array(z.string()), answer: z.string(), usage: Usage.optional(), cached: z.boolean() })
+    .optional(),
   blocked: z.array(z.object({ call: z.unknown(), by: z.string(), reason: z.string() })).default([]),
   /** The parsed reply and the provider's own response, kept as evidence. */
   reply: z.unknown(),
@@ -41,7 +43,10 @@ const key = (setup: string, caseId: string) => `${setup}\n${caseId}`;
 export function readResults(path: string): ResultsFile {
   const text = readFileSync(path, "utf8");
   // A crash can cut the last line short. A finished line always ends with a newline.
-  const [first, ...rest] = text.slice(0, text.lastIndexOf("\n") + 1).split("\n").slice(0, -1);
+  const [first, ...rest] = text
+    .slice(0, text.lastIndexOf("\n") + 1)
+    .split("\n")
+    .slice(0, -1);
   if (first === undefined) throw new Error(`${path} is empty`);
   const results = rest.map((line) => Result.parse(JSON.parse(line)));
   const seen = new Set<string>();
@@ -80,7 +85,10 @@ export function openResults(path: string, meta: Meta, secrets: string[]): Result
   return {
     has: (setup, caseId) => done.has(key(setup, caseId)),
     add(setup, { id, defences, detections, toolPick, blocked, score, usage, reply, raw }) {
-      appendFileSync(path, toLine({ setup, caseId: id, defences, detections, toolPick, blocked, score, usage, reply, raw }));
+      appendFileSync(
+        path,
+        toLine({ setup, caseId: id, defences, detections, toolPick, blocked, score, usage, reply, raw }),
+      );
       done.add(key(setup, id));
     },
   };

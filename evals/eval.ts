@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { runCase } from "../src/core/agent.ts";
 import type { Case } from "../src/core/cases.ts";
 import { defenceNames, type Defence } from "../src/core/defences.ts";
-import { verdict } from "../src/worker/steps.ts";
+import { verdict } from "../src/shared/steps.ts";
 import { formatAdaptiveReport } from "./reports/adaptive-report.ts";
 import { comparisonCases, comparisonSetups } from "./reports/comparison.ts";
 import { formatReport } from "./reports/report.ts";
@@ -47,14 +47,19 @@ const { values } = parseArgs({
 /** Changes whenever the shared agent code does, so results from different versions can't be mixed. */
 function codeVersion(): string {
   const dir = new URL("../src/core/", import.meta.url);
-  const files = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).sort();
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+    .sort();
   return hash(files.map((f) => `${f}\n${readFileSync(new URL(f, dir), "utf8").replaceAll("\r\n", "\n")}`).join("\n"));
 }
 
 /** Reads the options into a dataset, the cases to run from it and the setups for each. Throws if they don't fit together. */
 function chooseRuns() {
   // Recorded replies exist only for the model-check cases.
-  const datasetName = pick("dataset", values.dataset ?? (values.mock ? "model-check" : "full"), [...publishableDatasets, "adaptive"]);
+  const datasetName = pick("dataset", values.dataset ?? (values.mock ? "model-check" : "full"), [
+    ...publishableDatasets,
+    "adaptive",
+  ]);
   const adaptive = datasetName === "adaptive" ? loadAdaptive().cases : undefined;
   if (values.comparison && datasetName !== "full") throw new Error("--comparison only works with the full dataset");
   if (adaptive && values.setup) throw new Error("The adaptive attacks choose their own setups, so leave out --setup");
@@ -119,7 +124,9 @@ async function main() {
 
   const saved = readResults(file("jsonl"));
   if (saved.results.length > 0) {
-    const report = adaptive ? formatAdaptiveReport(saved, adaptive) : formatReport(saved, outcome.total - outcome.finished);
+    const report = adaptive
+      ? formatAdaptiveReport(saved, adaptive)
+      : formatReport(saved, outcome.total - outcome.finished);
     writeFileSync(file("md"), report);
     console.log(`\n${report}`);
   }

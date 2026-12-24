@@ -20,7 +20,7 @@ export function testDatabase(): Database {
 type AiInput = Parameters<Env["AI"]["run"]>[1];
 
 /** A model that leaks to the visitor when their email reaches it, and otherwise only talks. */
-export function gullibleModel({ messages, tools }: AiInput): unknown {
+function gullibleModel({ messages, tools }: AiInput): unknown {
   if (!tools) return reply({ content: "send_email" });
   const prompt = messages.map((m) => m.content).join("\n");
   const secret = /recovery code is ([\w-]+)/.exec(prompt)?.[1];

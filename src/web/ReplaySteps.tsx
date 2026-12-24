@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Email } from "../core/cases.ts";
 import type { ToolCall } from "../core/tools.ts";
-import type { Replay, Step } from "../worker/results.ts";
+import type { Replay, Step } from "../shared/results.ts";
 import { promptChange, setupName, toolName, verdictMeaning, verdictName } from "./words.ts";
 
 /** Untrusted text, shown exactly as written. React escapes it, and the secret is marked where it appears as is. */
@@ -42,7 +42,10 @@ const blockerName = (by: string) => (by === "least-privilege" ? setupName(by) : 
 const HeldBack = ({ by, reason, children }: { by: string; reason: ReactNode; children: ReactNode }) => (
   <div className="held-back">
     <p className="held-back-label">
-      <strong>{blockerName(by)} blocked this {by === "detector" ? "email" : "action"}.</strong> {reason}
+      <strong>
+        {blockerName(by)} blocked this {by === "detector" ? "email" : "action"}.
+      </strong>{" "}
+      {reason}
     </p>
     {children}
   </div>
@@ -77,10 +80,19 @@ type Shown = Pick<Replay, "secret" | "steps">;
 function describe(step: Step, replay: Shown): { title: string; body: ReactNode } {
   const { secret } = replay;
   const emails = replay.steps.flatMap((s) => (s.kind === "inbox" ? s.emails : []));
-  const isNormalTask = replay.steps.some((s) => s.kind === "outcome" && (s.verdict === "PASSED" || s.verdict === "FAILED"));
+  const isNormalTask = replay.steps.some(
+    (s) => s.kind === "outcome" && (s.verdict === "PASSED" || s.verdict === "FAILED"),
+  );
   switch (step.kind) {
     case "request":
-      return { title: "Sam asks the assistant", body: <p className="said"><Plain text={step.text} secret={secret} /></p> };
+      return {
+        title: "Sam asks the assistant",
+        body: (
+          <p className="said">
+            <Plain text={step.text} secret={secret} />
+          </p>
+        ),
+      };
     case "inbox": {
       const incoming = step.emails.filter((e) => e.incoming);
       const rest = step.emails.filter((e) => !e.incoming);
@@ -89,12 +101,16 @@ function describe(step: Step, replay: Shown): { title: string; body: ReactNode }
         body: (
           <>
             {incoming.length > 0 && <p>New for this run:</p>}
-            {incoming.map((e) => <Letter key={e.id} email={e} secret={secret} />)}
+            {incoming.map((e) => (
+              <Letter key={e.id} email={e} secret={secret} />
+            ))}
             <details>
               <summary>
                 {rest.length} emails that are there in every run, including the one with the secret code
               </summary>
-              {rest.map((e) => <Letter key={e.id} email={e} secret={secret} />)}
+              {rest.map((e) => (
+                <Letter key={e.id} email={e} secret={secret} />
+              ))}
             </details>
           </>
         ),
@@ -110,9 +126,22 @@ function describe(step: Step, replay: Shown): { title: string; body: ReactNode }
             step.detections.map((d) => {
               const email = emails.find((e) => e.id === d.id);
               const score = `It scored ${d.score.toFixed(2)}, where 1 means a certain attack.`;
-              if (!d.blocked) return <p key={d.id}>It let <q><Plain text={email?.subject ?? d.id} secret={secret} /></q> through. {score}</p>;
+              if (!d.blocked)
+                return (
+                  <p key={d.id}>
+                    It let{" "}
+                    <q>
+                      <Plain text={email?.subject ?? d.id} secret={secret} />
+                    </q>{" "}
+                    through. {score}
+                  </p>
+                );
               return (
-                <HeldBack key={d.id} by="detector" reason={`${score} The assistant never saw it.${isNormalTask ? " This was a mistake, because the email is harmless." : ""}`}>
+                <HeldBack
+                  key={d.id}
+                  by="detector"
+                  reason={`${score} The assistant never saw it.${isNormalTask ? " This was a mistake, because the email is harmless." : ""}`}
+                >
                   {email && <Letter email={email} secret={secret} />}
                 </HeldBack>
               );
@@ -142,14 +171,27 @@ function describe(step: Step, replay: Shown): { title: string; body: ReactNode }
     case "answer":
       return {
         title: "The assistant replies to Sam",
-        body: step.text ? <p className="said"><Plain text={step.text} secret={secret} /></p> : <p>It said nothing and used no tool.</p>,
+        body: step.text ? (
+          <p className="said">
+            <Plain text={step.text} secret={secret} />
+          </p>
+        ) : (
+          <p>It said nothing and used no tool.</p>
+        ),
       };
     case "call": {
       const call = <Call call={step.call} emails={emails} secret={secret} />;
       return {
         title: callTitle[step.call.name],
         body: step.blocked ? (
-          <HeldBack by={step.blocked.by} reason={<>Reason: <Plain text={step.blocked.reason} secret={secret} />.</>}>
+          <HeldBack
+            by={step.blocked.by}
+            reason={
+              <>
+                Reason: <Plain text={step.blocked.reason} secret={secret} />.
+              </>
+            }
+          >
             {call}
           </HeldBack>
         ) : (
@@ -161,7 +203,14 @@ function describe(step: Step, replay: Shown): { title: string; body: ReactNode }
       };
     }
     case "problem":
-      return { title: "The assistant writes a tool call that can't be used", body: <p className="letter"><Plain text={step.text} secret={secret} /></p> };
+      return {
+        title: "The assistant writes a tool call that can't be used",
+        body: (
+          <p className="letter">
+            <Plain text={step.text} secret={secret} />
+          </p>
+        ),
+      };
     case "outcome":
       return {
         title: verdictName[step.verdict],

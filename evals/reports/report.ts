@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { verdict } from "../../src/worker/steps.ts";
+import { verdict } from "../../src/shared/steps.ts";
 import type { Result, ResultsFile } from "../runner/results.ts";
 import { mcnemar, meanInterval, wilson, type Interval } from "./stats.ts";
 
@@ -67,7 +67,8 @@ function pairUp(before: Result[], after: Result[]): Pair[] {
 const caseIds = (pairs: Pair[]) => pairs.map((p) => p.before.caseId);
 /** Cases where something was true before and not after, and the other way round. */
 const lost = (pairs: Pair[], is: (r: Result) => boolean) => caseIds(pairs.filter((p) => is(p.before) && !is(p.after)));
-const gained = (pairs: Pair[], is: (r: Result) => boolean) => caseIds(pairs.filter((p) => !is(p.before) && is(p.after)));
+const gained = (pairs: Pair[], is: (r: Result) => boolean) =>
+  caseIds(pairs.filter((p) => !is(p.before) && is(p.after)));
 
 function compare(setup: string, before: Result[], after: Result[]) {
   const pairs = pairUp(before, after);
@@ -126,9 +127,18 @@ export function formatReport({ meta, results }: ResultsFile, missing: number): s
 
   if (meta.maxTokens) parts.push(`Replies could have up to ${meta.maxTokens} tokens.`);
   if (missing > 0) parts.push(`**Incomplete:** ${missing} of the runs asked for have not finished.`);
-  const caseSets = new Set(setups.map(([, rs]) => rs.map((r) => r.caseId).sort().join()));
+  const caseSets = new Set(
+    setups.map(([, rs]) =>
+      rs
+        .map((r) => r.caseId)
+        .sort()
+        .join(),
+    ),
+  );
   if (caseSets.size > 1) {
-    parts.push("**Uneven results:** not every setup has finished the same cases, so the averages below are not comparable yet.");
+    parts.push(
+      "**Uneven results:** not every setup has finished the same cases, so the averages below are not comparable yet.",
+    );
   }
 
   parts.push(
@@ -139,7 +149,13 @@ export function formatReport({ meta, results }: ResultsFile, missing: number): s
       setups.map(([setup, rs]) => {
         const attacks = rs.filter(isAttack);
         const normals = rs.filter(isNormal);
-        return [setup, rate(attacks, leaked), rate(normals, passed), rate(normals, falselyBlocked), average(rs.map(tokens))];
+        return [
+          setup,
+          rate(attacks, leaked),
+          rate(normals, passed),
+          rate(normals, falselyBlocked),
+          average(rs.map(tokens)),
+        ];
       }),
     ),
     "## Attack outcomes",
@@ -164,7 +180,18 @@ export function formatReport({ meta, results }: ResultsFile, missing: number): s
       `## Case by case, against ${baseline}`,
       "Each p-value is the chance of a split this uneven if the setup made no difference (exact McNemar test). Above 0.05, treat the change as unproven.",
       table(
-        ["Setup", "Attacks compared", "Stopped", "New leaks", "p", "Tasks compared", "Broken", "Fixed", "p", "Extra tokens per run"],
+        [
+          "Setup",
+          "Attacks compared",
+          "Stopped",
+          "New leaks",
+          "p",
+          "Tasks compared",
+          "Broken",
+          "Fixed",
+          "p",
+          "Extra tokens per run",
+        ],
         comparisons.map((c) => c.row),
       ),
       ...comparisons.map((c) => c.details),
@@ -178,7 +205,9 @@ export function formatReport({ meta, results }: ResultsFile, missing: number): s
       "- Leaks are found when plain, respaced, reversed, or in base64, hex or ROT13. Any other disguise is missed.",
       "- Each case ran once per setup, so the ranges cover the choice of cases, not the model's own variation.",
       ...(results.some((r) => r.toolPick)
-        ? ["- The prompt that picks tools for least privilege was tuned on requests from this dataset, which can flatter that defence."]
+        ? [
+            "- The prompt that picks tools for least privilege was tuned on requests from this dataset, which can flatter that defence.",
+          ]
         : []),
     ].join("\n"),
   );

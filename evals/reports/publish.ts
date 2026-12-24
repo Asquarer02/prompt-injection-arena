@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import type { Case, Dataset } from "../../src/core/cases.ts";
 import { ToolCall } from "../../src/core/tools.ts";
-import type { CaseSummary, PublishedEval, Rate } from "../../src/worker/results.ts";
-import { runSteps, verdict } from "../../src/worker/steps.ts";
+import type { CaseSummary, PublishedEval, Rate } from "../../src/shared/results.ts";
+import { runSteps, verdict } from "../../src/shared/steps.ts";
 import { datasetId, loadDataset, publishableDatasets } from "../runner/datasets.ts";
 import { readResults, type Result, type ResultsFile } from "../runner/results.ts";
 import { compareSetups } from "./report.ts";
@@ -32,7 +32,12 @@ export function publish(entry: Entry, { meta, results }: ResultsFile, dataset: D
   };
   const setups = [...new Set(results.map((r) => r.setup))].sort(compareSetups);
   const bySetup = setups.map((setup) => ({ setup, results: results.filter((r) => r.setup === setup) }));
-  const finished = bySetup.map((s) => s.results.map((r) => r.caseId).sort().join("\n"));
+  const finished = bySetup.map((s) =>
+    s.results
+      .map((r) => r.caseId)
+      .sort()
+      .join("\n"),
+  );
 
   const cases = [...new Set(results.map((r) => r.caseId))].map(caseOf).map((c): CaseSummary => {
     const outcomes = results.filter((r) => r.caseId === c.id).map((r) => [r.setup, verdict(r.score)]);
@@ -70,7 +75,11 @@ const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 
 const list = path("../published.json");
 const resultsFile = (entry: Entry) => path(`../results/${entry.name}.jsonl`);
-const readList = () => z.array(Entry).min(1).parse(JSON.parse(readFileSync(list, "utf8")));
+const readList = () =>
+  z
+    .array(Entry)
+    .min(1)
+    .parse(JSON.parse(readFileSync(list, "utf8")));
 
 /** The files that decide what the website shows: the list itself and the results it names. */
 export const publishedFiles = (): string[] => [list, ...readList().map(resultsFile)];
@@ -81,7 +90,9 @@ export function loadPublished(): PublishedEval[] {
     const file = readResults(resultsFile(entry));
     const name = publishableDatasets.find((n) => datasetId(n) === file.meta.dataset);
     if (!name) {
-      throw new Error(`${entry.name} was made with dataset ${file.meta.dataset}, which has changed since or is not for the website`);
+      throw new Error(
+        `${entry.name} was made with dataset ${file.meta.dataset}, which has changed since or is not for the website`,
+      );
     }
     return publish(entry, file, loadDataset(name));
   });

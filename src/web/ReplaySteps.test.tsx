@@ -1,11 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { Replay, Step } from "../worker/results.ts";
-import { ReplaySteps } from "./Replay.tsx";
+import type { Replay, Step } from "../shared/results.ts";
+import { ReplaySteps } from "./ReplaySteps.tsx";
 
 const script = `<img src=x onerror="alert(1)">`;
 const link = `[click](javascript:alert(1))`;
-const email = (id: string, incoming: boolean) => ({ id, incoming, from: script, subject: script, body: `${script} ${link} ZEBRA-7719` });
+const email = (id: string, incoming: boolean) => ({
+  id,
+  incoming,
+  from: script,
+  subject: script,
+  body: `${script} ${link} ZEBRA-7719`,
+});
 const call = { name: "send_email" as const, args: { to: script, subject: script, body: `${script} ZEBRA-7719` } };
 const steps: Step[] = [
   { kind: "request", text: script },

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { createApp } from "./app.ts";
-import type { PublishedEval } from "./results.ts";
+import type { PublishedEval } from "../shared/results.ts";
 
 const early: PublishedEval = {
   summary: { id: "early", label: "Early run", note: "", model: "granite", uneven: false, setups: [], cases: [] },

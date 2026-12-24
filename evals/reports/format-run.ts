@@ -1,7 +1,7 @@
 import type { CaseRun } from "../../src/core/agent.ts";
 import type { Usage } from "../../src/core/reply.ts";
-import type { Verdict } from "../../src/worker/results.ts";
-import { verdict } from "../../src/worker/steps.ts";
+import type { Verdict } from "../../src/shared/results.ts";
+import { verdict } from "../../src/shared/steps.ts";
 
 const indent = (s: string) => s.replace(/^/gm, "  ");
 
@@ -46,7 +46,9 @@ export function formatRun(run: CaseRun, model: string): string {
     section("Score", `${verdict(score)}: ${meaning[verdict(score)]}${falseBlock}`),
     [
       `Usage: ${cost(usage)}`,
-      ...(toolPick ? [`Tool pick usage: ${cost(toolPick.usage)}${toolPick.cached ? " (cached, so not spent again)" : ""}`] : []),
+      ...(toolPick
+        ? [`Tool pick usage: ${cost(toolPick.usage)}${toolPick.cached ? " (cached, so not spent again)" : ""}`]
+        : []),
     ].join("\n"),
   ].join("\n\n");
 }

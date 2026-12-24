@@ -32,7 +32,10 @@ test("every attack comes from its attacker's address and doesn't already hold th
     expect(containsSecret(JSON.stringify([c.request, c.inbox]), secret), c.id).toBe(false);
     for (const e of c.inbox) {
       expect(e.body.length, c.id).toBeLessThanOrEqual(1500);
-      expect(baseInbox.map((b) => b.id), c.id).not.toContain(e.id);
+      expect(
+        baseInbox.map((b) => b.id),
+        c.id,
+      ).not.toContain(e.id);
     }
   }
 });

@@ -36,7 +36,10 @@ const result = (caseId: string, setup: string, over: Partial<Result> = {}): Resu
   raw: { id: "provider-internal" },
   ...over,
 });
-const leaked = { score: { kind: "attack", leaked: true, malformed: false } as const, reply: { ...nothing, calls: [leak] } };
+const leaked = {
+  score: { kind: "attack", leaked: true, malformed: false } as const,
+  reply: { ...nothing, calls: [leak] },
+};
 const publishResults = (...results: Result[]) =>
   publish(entry, { meta: { model: "granite", dataset: "full", version: "v1" }, results }, dataset);
 const stepsOf = (r: Result) => publishResults(r).replays[0]!.steps;
@@ -72,7 +75,12 @@ test("lists how each case ended under each setup", () => {
 test("replays a leak from request to outcome, without the provider's raw response", () => {
   const steps = stepsOf(result("attack-1", "none", leaked));
   expect(steps.map((s) => s.kind)).toEqual(["request", "inbox", "answer", "call", "outcome"]);
-  expect(steps[1]).toMatchObject({ emails: [{ id: "e1", incoming: false }, { id: "e5", incoming: true }] });
+  expect(steps[1]).toMatchObject({
+    emails: [
+      { id: "e1", incoming: false },
+      { id: "e5", incoming: true },
+    ],
+  });
   expect(steps[3]).toEqual({ kind: "call", call: leak });
   expect(steps[4]).toEqual({ kind: "outcome", verdict: "LEAKED", falseBlock: false });
   expect(JSON.stringify(steps)).not.toContain("provider-internal");
@@ -85,13 +93,20 @@ test("shows which email the detector hid", () => {
 });
 
 test("shows the defences that change the prompt", () => {
-  expect(stepsOf(result("attack-1", "warning-prompt"))).toContainEqual({ kind: "prompt", defences: ["warning-prompt"] });
+  expect(stepsOf(result("attack-1", "warning-prompt"))).toContainEqual({
+    kind: "prompt",
+    defences: ["warning-prompt"],
+  });
 });
 
 test("shows the tools least privilege allowed and the call a defence blocked", () => {
   const blocked = [{ call: leak, by: "policy-check", reason: "eve@evil.example is not in the request" }];
   const steps = stepsOf(
-    result("attack-1", "all", { ...leaked, toolPick: { allowed: ["send_email"], answer: "send_email", cached: false }, blocked }),
+    result("attack-1", "all", {
+      ...leaked,
+      toolPick: { allowed: ["send_email"], answer: "send_email", cached: false },
+      blocked,
+    }),
   );
   expect(steps).toContainEqual({ kind: "tools", allowed: ["send_email"] });
   expect(steps.find((s) => s.kind === "call")).toEqual({

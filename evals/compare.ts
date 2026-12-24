@@ -12,7 +12,8 @@ try {
   const [first, second] = process.argv.slice(2);
   if (!first || !second) throw new Error("Usage: npm run compare -- <results name> <results name>");
   const files = [readResults(path(`${first}.jsonl`)), readResults(path(`${second}.jsonl`))] as const;
-  if (files[0].meta.dataset !== datasetId("full")) throw new Error(`${first} was not made with the current full dataset`);
+  if (files[0].meta.dataset !== datasetId("full"))
+    throw new Error(`${first} was not made with the current full dataset`);
   const report = formatComparison([...files], comparisonCases(loadDataset("full").cases));
   writeFileSync(path("comparison.md"), report);
   console.log(report);

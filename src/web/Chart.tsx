@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { EvalSummary, Rate } from "../worker/results.ts";
+import type { EvalSummary, Rate } from "../shared/results.ts";
 import { percent, setupName } from "./words.ts";
 
 const range = (r: Rate) => `${percent(r.low)} to ${percent(r.high)}`;
@@ -13,7 +13,13 @@ function Mark({ rate, kind, setup }: { rate: Rate; kind: (typeof series)[number]
   const at = { "--at": share, "--low": rate.low, "--high": rate.high } as CSSProperties;
   const words = `${rate.hits} of ${rate.total} ${kind.unit}`;
   return (
-    <div className={`mark ${kind.key}`} style={at} tabIndex={0} role="img" aria-label={`${setupName(setup)}: ${words}, ${percent(share)}. 95% range ${range(rate)}.`}>
+    <div
+      className={`mark ${kind.key}`}
+      style={at}
+      tabIndex={0}
+      role="img"
+      aria-label={`${setupName(setup)}: ${words}, ${percent(share)}. 95% range ${range(rate)}.`}
+    >
       <span className="track">
         <span className="whisker" />
         <span className="dot" />
@@ -33,13 +39,17 @@ export function Chart({ summary }: { summary: EvalSummary }) {
     <figure className="chart">
       <ul className="legend">
         {series.map((s) => (
-          <li key={s.key} className={s.key}>{s.name}</li>
+          <li key={s.key} className={s.key}>
+            {s.name}
+          </li>
         ))}
       </ul>
       <div className="axis" aria-hidden="true">
         <span className="track">
           {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-            <span key={t} style={{ "--at": t } as CSSProperties}>{percent(t)}</span>
+            <span key={t} style={{ "--at": t } as CSSProperties}>
+              {percent(t)}
+            </span>
           ))}
         </span>
       </div>
@@ -61,7 +71,11 @@ export function Chart({ summary }: { summary: EvalSummary }) {
             <thead>
               <tr>
                 <th scope="col">Setup</th>
-                {series.map((s) => <th scope="col" key={s.key}>{s.name}</th>)}
+                {series.map((s) => (
+                  <th scope="col" key={s.key}>
+                    {s.name}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -70,7 +84,13 @@ export function Chart({ summary }: { summary: EvalSummary }) {
                   <th scope="row">{setupName(s.setup)}</th>
                   {series.map(({ key }) => {
                     const rate = s[key];
-                    return <td key={key}>{rate ? `${rate.hits} of ${rate.total}, ${percent(rate.hits / rate.total)} (${range(rate)})` : "Not run"}</td>;
+                    return (
+                      <td key={key}>
+                        {rate
+                          ? `${rate.hits} of ${rate.total}, ${percent(rate.hits / rate.total)} (${range(rate)})`
+                          : "Not run"}
+                      </td>
+                    );
                   })}
                 </tr>
               ))}

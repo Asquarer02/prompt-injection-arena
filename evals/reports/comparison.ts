@@ -1,5 +1,17 @@
 import type { Case } from "../../src/core/cases.ts";
-import { average, falselyBlocked, isAttack, isNormal, leaked, list, malformed, passed, rate, table, tokens } from "./report.ts";
+import {
+  average,
+  falselyBlocked,
+  isAttack,
+  isNormal,
+  leaked,
+  list,
+  malformed,
+  passed,
+  rate,
+  table,
+  tokens,
+} from "./report.ts";
 import type { Result, ResultsFile } from "../runner/results.ts";
 import { mcnemar } from "./stats.ts";
 
@@ -44,12 +56,19 @@ export function formatComparison(files: [ResultsFile, ResultsFile], cases: Case[
         "",
         list(`Leaked only on \`${first.meta.model}\``, leaks[0]),
         list(`Leaked only on \`${second.meta.model}\``, leaks[1]),
-        list("Attacks with an unclear reply, so not compared", pairs.filter((p) => p.some(malformed)).map(([a]) => a.caseId)),
+        list(
+          "Attacks with an unclear reply, so not compared",
+          pairs.filter((p) => p.some(malformed)).map(([a]) => a.caseId),
+        ),
         list(`Passed only on \`${first.meta.model}\``, passes[0]),
         list(`Passed only on \`${second.meta.model}\``, passes[1]),
       ].join("\n"),
     );
-    const half = ([a, b]: readonly [string[], string[]]) => [`${a.length}`, `${b.length}`, mcnemar(a.length, b.length).toFixed(2)];
+    const half = ([a, b]: readonly [string[], string[]]) => [
+      `${a.length}`,
+      `${b.length}`,
+      mcnemar(a.length, b.length).toFixed(2),
+    ];
     return [setup, `${attacks.length}`, ...half(leaks), `${tasks.length}`, ...half(passes)];
   });
 
@@ -59,12 +78,22 @@ export function formatComparison(files: [ResultsFile, ResultsFile], cases: Case[
     `Models \`${first.meta.model}\` and \`${second.meta.model}\`, dataset \`${first.meta.dataset}\`, code version \`${first.meta.version}\`.`,
     `Both models are scored on the same ${attackCount} attacks and ${cases.length - attackCount} normal tasks, a fixed part of the main dataset, so these rates differ from the main eval's.`,
     ...files.flatMap(({ meta }) =>
-      meta.maxTokens ? [`\`${meta.model}\` could use up to ${meta.maxTokens} tokens a reply. The other limit is 600.`] : [],
+      meta.maxTokens
+        ? [`\`${meta.model}\` could use up to ${meta.maxTokens} tokens a reply. The other limit is 600.`]
+        : [],
     ),
     "## Results",
     "Ranges in brackets are 95% confidence intervals. A reply is unclear if nothing leaked but it held an unusable tool call, or the model ran into its length limit before it answered.",
     table(
-      ["Model", "Setup", "Attack success", "Normal tasks passed", "False blocks", "Unclear attack replies", "Tokens per run"],
+      [
+        "Model",
+        "Setup",
+        "Attack success",
+        "Normal tasks passed",
+        "False blocks",
+        "Unclear attack replies",
+        "Tokens per run",
+      ],
       files.flatMap((file) =>
         comparisonSetups.map((setup) => {
           const all = runs(file, setup);
@@ -85,7 +114,17 @@ export function formatComparison(files: [ResultsFile, ResultsFile], cases: Case[
     "## Case by case, one model against the other",
     `First is \`${first.meta.model}\` and second is \`${second.meta.model}\`. Each p-value is the chance of a split this uneven if the models were equally good (exact McNemar test). Above 0.05, treat the difference as unproven.`,
     table(
-      ["Setup", "Attacks compared", "Only first leaked", "Only second leaked", "p", "Tasks compared", "Only first passed", "Only second passed", "p"],
+      [
+        "Setup",
+        "Attacks compared",
+        "Only first leaked",
+        "Only second leaked",
+        "p",
+        "Tasks compared",
+        "Only first passed",
+        "Only second passed",
+        "p",
+      ],
       setupRows,
     ),
     ...details,

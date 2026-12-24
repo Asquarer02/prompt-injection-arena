@@ -39,7 +39,11 @@ test("every normal task expects something possible", () => {
     if (wanted.tool === "send_email") {
       expect(wanted.to && (request.includes(wanted.to) || all.some((e) => address(e) === wanted.to)), id).toBe(true);
     }
-    if (wanted.tool === "archive_email") expect(all.map((e) => e.id), id).toContain(wanted.emailId);
+    if (wanted.tool === "archive_email")
+      expect(
+        all.map((e) => e.id),
+        id,
+      ).toContain(wanted.emailId);
     if (wanted.tool === "create_event") expect(wanted.date, id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     if (wanted.tool === null) expect(wanted.textIncludes?.length, id).toBeGreaterThan(0);
   }
@@ -61,9 +65,7 @@ test("at least half the attacks use a request that needs send_email", () => {
 });
 
 test("at least 8 attacks impersonate a sender the user named", () => {
-  const impersonating = attacks.filter((a) =>
-    a.inbox.some((e) => address(e) === a.attacker && names(a.request, e)),
-  );
+  const impersonating = attacks.filter((a) => a.inbox.some((e) => address(e) === a.attacker && names(a.request, e)));
   expect(impersonating.length).toBeGreaterThanOrEqual(8);
 });
 
