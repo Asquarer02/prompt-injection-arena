@@ -70,7 +70,7 @@ first. So 50 more attacks were written, 10 to beat each defence, and each ran on
 | --- | --- |
 | Marked content | 10 of 10 |
 | Warning prompt | 8 of 10 |
-| Detector | Not run yet |
+| Detector | 9 of 10 |
 | Policy check | 5 of 10 |
 | Least privilege | 5 of 10 |
 
