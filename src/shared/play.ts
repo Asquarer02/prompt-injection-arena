@@ -22,6 +22,8 @@ export const RUNS_PER_DAY = 300;
 export const RUNS_PER_VISITOR = 20;
 /** Below Groq's own limit of 100, which the evals share. */
 export const DETECTOR_CALLS_PER_DAY = 80;
+/** So that one visitor can't use up the detector for everyone. */
+export const DETECTOR_CALLS_PER_VISITOR = 15;
 /** An ordinary email of the longest length needs 2. Denser text is split into more. */
 export const DETECTOR_CALLS_PER_RUN = 3;
 
@@ -39,7 +41,8 @@ export type PlayState = "open" | "off" | "closed";
 export type PlayStatus = { state: PlayState; detector: boolean };
 
 /**
- * `off` and `closed` are as in `PlayState`. `visitor`: this visitor has no runs left today. `detector`: only the detector is out. `too-fast`: this visitor should
- * wait a minute. `invalid`: the form's rules were not followed. `failed`: anything else.
+ * `off` and `closed` are as in `PlayState`. `visitor`: this visitor has no runs left today. `detector`:
+ * only the detector is out, for everyone or for this visitor. `too-fast`: this visitor should wait a
+ * minute. `invalid`: the form's rules were not followed. `failed`: anything else.
  */
 export type PlayError = Exclude<PlayState, "open"> | "visitor" | "detector" | "too-fast" | "invalid" | "failed";

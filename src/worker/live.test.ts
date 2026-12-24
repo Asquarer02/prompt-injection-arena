@@ -157,8 +157,13 @@ test("the detector stops after 80 new checks, while saved ones and the other def
   expect((await post(app, env, withDetector("Email 3"))).status).toBe(200);
   expect((await post(app, env, { ...attack, defences: ["policy-check", "least-privilege"] })).status).toBe(200);
 
-  time += DAY;
+  // The first check was made 10 seconds after noon.
+  time = noon + 10_000 + DAY - 1;
+  expect(await statusOf(app, env)).toEqual({ state: "open", detector: false });
+  time += 1;
   expect(await statusOf(app, env)).toEqual({ state: "open", detector: true });
+  expect((await post(app, env, withDetector("The next day"))).status).toBe(200);
+  expect(await statusOf(app, env)).toEqual({ state: "open", detector: false });
 });
 
 test.each([
@@ -285,6 +290,36 @@ test("keeps no visitor's address, and drops yesterday's counts", async () => {
   expect(rest).toEqual([]);
   expect(second!.day).toBe("2026-12-25");
   expect(second!.visitor).not.toBe(first!.visitor);
+});
+
+test("one visitor gets 15 detector checks a day, and can go on without it", async () => {
+  let time = noon;
+  const app = site({ now: () => time });
+  const env = testEnv();
+  const send = (body: PlayRequest, ip = "192.0.2.7") => post(app, env, body, ip);
+  for (let i = 0; i < 15; i++) {
+    time += 10_000;
+    expect((await send(withDetector(`Email ${i}`))).status).toBe(200);
+  }
+  time += 60_000;
+  expect(await errorOf(await send(withDetector("One more")))).toEqual([503, "detector"]);
+  expect(await env.DB.prepare("SELECT COUNT(*) AS calls FROM detector_calls").first()).toEqual({ calls: 15 });
+  expect((await send(withDetector("Email 3"))).status).toBe(200); // Its score is saved.
+  expect((await send(attack)).status).toBe(200);
+  expect((await send(withDetector("One more"), "192.0.2.8")).status).toBe(200);
+
+  time += DAY;
+  expect((await send(withDetector("A new day"))).status).toBe(200);
+});
+
+test("asking for the status never counts the detector's calls", async () => {
+  const env = testEnv();
+  const { prepare } = env.DB;
+  const asked: string[] = [];
+  env.DB = { prepare: (sql) => (asked.push(sql), prepare(sql)) };
+  expect(await statusOf(site(), env)).toEqual({ state: "open", detector: true });
+  expect(asked).toHaveLength(3);
+  expect(asked.join()).not.toContain("detector_calls");
 });
 
 test("one email of dense text can't use up the detector, and trying again costs the visitor", async () => {

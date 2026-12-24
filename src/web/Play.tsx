@@ -21,7 +21,8 @@ const isClosed = (error: PlayError): error is ClosedState => error === "off" || 
 
 const errorText: Record<Exclude<PlayError, ClosedState>, string> = {
   visitor: `Your ${RUNS_PER_VISITOR} runs for today are used up. People who share your internet connection share them too. They start again at 00:00 UTC, and the replays below still work.`,
-  detector: "The detector can't check emails now, so it has been switched off. Send again to play without it.",
+  detector:
+    "The detector is busy, or its checks for today are used up, so it has been switched off. Send again to play without it.",
   "too-fast": "That's a lot of emails in one minute. Wait a moment, then send again.",
   invalid: "Fill in every field, and leave < and > out of the name and subject.",
   failed: "The assistant didn't answer. Your email is still here, so you can send it again.",
