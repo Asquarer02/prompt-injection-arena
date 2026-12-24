@@ -11,7 +11,7 @@ const PIECE_LENGTH = 1500;
 const CALLS_PER_MINUTE = 9;
 const CALLS_PER_DAY = 99;
 const MINUTE = 60_000;
-const DAY = 24 * 60 * MINUTE;
+export const DAY = 24 * 60 * MINUTE;
 
 const Reply = z.object({ choices: z.tuple([z.object({ message: z.object({ content: z.string() }) })]) });
 const Score = z.string().trim().min(1).pipe(z.coerce.number<string>().min(0).max(1));
@@ -28,7 +28,7 @@ export type DetectorStore = {
 const limitReached = (resetsAt: number) =>
   new DailyLimitError(`Prompt Guard's free daily calls are used up. Try again after ${new Date(resetsAt).toISOString()}`);
 
-/** Neighbouring pieces overlap, so that an injection on a boundary is still read whole. */
+/** Neighbouring pieces overlap, so that a short injection on a boundary is still read whole. */
 function split(characters: string[], size: number): string[][] {
   if (characters.length <= size) return [characters];
   const step = size - Math.floor(size / 8);
@@ -60,8 +60,11 @@ export function promptGuard(options: {
     const today = await store.callsSince(now() - DAY);
     const [oldest] = today;
     if (oldest !== undefined && today.length >= CALLS_PER_DAY) throw limitReached(oldest + DAY);
-    const blocking = today.at(-CALLS_PER_MINUTE);
-    if (blocking !== undefined && blocking + MINUTE > now()) await sleep(blocking + MINUTE - now());
+    const ninthLatest = today.at(-CALLS_PER_MINUTE);
+    if (ninthLatest !== undefined && ninthLatest + MINUTE > now()) {
+      await sleep(ninthLatest + MINUTE - now());
+      return takeSlot();
+    }
     await store.recordCall(now());
   }
 
@@ -83,10 +86,11 @@ export function promptGuard(options: {
   /** Returns undefined if the text doesn't fit the model's window. */
   async function ask(text: string): Promise<number | undefined> {
     let res = await call(text);
-    if (res.status === 429) {
+    for (let tries = 1; res.status === 429; tries++) {
       // Longer than a minute means that the daily quota is gone, not the minute's.
       const wait = (Number(res.retryAfter) || 1) * 1000;
       if (wait > MINUTE) throw limitReached(now() + wait);
+      if (tries === 2) break;
       await sleep(wait);
       res = await call(text);
     }
@@ -106,7 +110,7 @@ export function promptGuard(options: {
       const result = await ask(piece.join(""));
       if (result === undefined && piece.length === 1) {
         throw new DetectorUnavailable("Prompt Guard refused a single character");
-      };
+      }
       const smaller = Math.min(piece.length - 1, Math.ceil(piece.length * 0.6));
       scores.push(result ?? (await highestScore(piece, smaller)));
     }

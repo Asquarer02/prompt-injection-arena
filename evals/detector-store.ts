@@ -1,8 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
-import type { DetectorStore } from "../src/core/prompt-guard.ts";
+import { DAY, type DetectorStore } from "../src/core/prompt-guard.ts";
 
-const DAY = 24 * 60 * 60_000;
 const Scores = z.record(z.string(), z.number());
 const Calls = z.array(z.number());
 
@@ -11,7 +10,10 @@ function read<T>(path: string, schema: z.ZodType<T>, empty: T): T {
 }
 const write = (path: string, data: unknown) => writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
 
-/** Keeps the detector's scores and recent calls in two JSON files. */
+/**
+ * Keeps the detector's scores and recent calls in two JSON files. There is no lock, so only one
+ * process should use the detector at a time.
+ */
 export function fileStore(paths: { scores: string; calls: string }): DetectorStore {
   return {
     getScore: async (key) => read(paths.scores, Scores, {})[key],

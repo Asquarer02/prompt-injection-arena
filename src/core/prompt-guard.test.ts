@@ -145,3 +145,16 @@ test.each([
   broken = false;
   expect(await detector.score("Hi")).toBe(0.4);
 });
+
+test("a retry can also find the day's quota used up", async () => {
+  const waits = [7, 864];
+  const { detector } = setup(() => limited(waits.shift()!));
+  await expect(detector.score("Hi")).rejects.toThrow(DailyLimitError);
+});
+
+test("two detectors with the same store share the limit", async () => {
+  const { detector, options, calls } = setup(() => answer("0.1"));
+  for (let i = 0; i < 9; i++) await detector.score(`first ${i}`);
+  await promptGuard(options).score("second");
+  expect(calls[9]! - calls[0]!).toBeGreaterThanOrEqual(MINUTE);
+});

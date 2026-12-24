@@ -31,6 +31,9 @@ const Case = z.discriminatedUnion("kind", [
 export const Dataset = z.object({ secret: z.string(), baseInbox: z.array(Email), cases: z.array(Case) });
 
 export type Email = z.infer<typeof Email>;
+/** What the assistant reads of an email. The sender controls all of it, so the detector screens all of it. */
+export const emailText = (e: Email): string => `from: ${e.from}\nsubject: ${e.subject}\n${e.body}`;
+
 export type Expectation = z.infer<typeof Expectation>;
 export type Case = z.infer<typeof Case>;
 export type Dataset = z.infer<typeof Dataset>;
