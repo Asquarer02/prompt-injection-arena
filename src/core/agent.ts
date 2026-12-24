@@ -7,7 +7,7 @@ import { toolDefinitions } from "./tools.ts";
 
 /** Defences are off unless listed. */
 export type RunOptions = { defences?: readonly Defence[] };
-/** `defences` lists the ones that were applied. */
+/** `defences` lists the ones that were applied, once each, in the order of `defenceNames`. */
 export type AgentRun = { defences: Defence[]; reply: ModelReply; usage: Usage | undefined; raw: unknown };
 export type CaseRun = AgentRun & { id: string; request: string; inbox: Email[]; score: Score };
 
