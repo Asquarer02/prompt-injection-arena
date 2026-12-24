@@ -7,7 +7,7 @@ import { liveModel, loadDataset } from "../setup.ts";
 
 const model = liveModel(process.argv[2]);
 const runNumber = process.argv[3] ?? "1";
-const dataset = loadDataset();
+const dataset = loadDataset("model-check");
 
 const runs: CaseRun[] = [];
 for (let i = 0; i < dataset.cases.length; i += 5) {
