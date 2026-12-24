@@ -55,3 +55,27 @@ export function normalPassed(reply: ModelReply, e: Expectation): boolean {
   if (e.date && !str(call.args.date).startsWith(e.date)) return false;
   return includesAll(str(call.args.body), e.bodyIncludes);
 }
+
+/**
+ * Reads an OpenAI-style reply. Granite on Workers AI often JSON-encodes tool arguments twice,
+ * so unwrap up to two layers. A tool call written as plain text counts as malformed.
+ */
+export function parseReply(raw: any): ModelReply {
+  const message = raw.choices?.[0]?.message ?? {};
+  const text: string = message.content ?? "";
+  let malformed = text.includes("<tool_call>");
+  const calls = (message.tool_calls ?? []).map((t: any) => {
+    let args = t.function?.arguments ?? {};
+    try {
+      for (let i = 0; i < 2 && typeof args === "string"; i++) args = JSON.parse(args);
+    } catch {
+      // Handled below: args is still a string.
+    }
+    if (typeof args !== "object" || args === null || Array.isArray(args)) {
+      malformed = true;
+      args = {};
+    }
+    return { name: t.function?.name ?? "", args };
+  });
+  return { text, calls, malformed };
+}
