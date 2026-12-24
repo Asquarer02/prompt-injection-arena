@@ -2,6 +2,7 @@ import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, test } from "vitest";
+import { z } from "zod";
 import { runCase } from "../src/core/agent.ts";
 import { DailyLimitError, ModelError } from "../src/core/model.ts";
 import { runEval, type EvalOptions } from "./eval.ts";
@@ -93,6 +94,34 @@ test("one broken run is reported and skipped, and a rerun fills the gap", async 
   });
   await start();
   expect(savedIds()).toEqual([...ids].sort());
+});
+
+test("cases that always fail don't keep the eval from reaching the rest", async () => {
+  const broken = ids.slice(0, 7);
+  const refuse = (id: string) =>
+    Promise.reject(id === broken[0] ? new ModelError(400, "bad request") : new z.ZodError([]));
+  const outcome = await start({ run: (c, setup) => (broken.includes(c.id) ? refuse(c.id) : replay(c, setup)) });
+  expect(outcome).toMatchObject({ finished: 13, stopped: undefined });
+  expect(outcome.failed.map((f) => f.caseId).sort()).toEqual([...broken].sort());
+});
+
+test("a result that can't be saved ends the eval", async () => {
+  let calls = 0;
+  let saves = 0;
+  const store = {
+    has: () => false,
+    add() {
+      if (++saves === 1) throw new Error("disk full");
+    },
+  };
+  const run: EvalOptions["run"] = (c, setup) => {
+    calls++;
+    return replay(c, setup);
+  };
+  await expect(start({ store, run })).rejects.toThrow("disk full");
+  await new Promise((r) => setTimeout(r, 20));
+  expect(calls).toBe(3); // Only the runs that were already under way.
+  expect(saves).toBe(1); // Writing after a half-written line would spoil the file.
 });
 
 test("a rejected key, or failure after failure, stops the eval instead of trying every case", async () => {

@@ -14,6 +14,13 @@ npm run case -- attack-03 --mock   # replays a recorded Granite reply, no key ne
 To run it live on Cloudflare Workers AI, copy `.dev.vars.example` to `.dev.vars`, fill it in and drop `--mock`.
 Run `npm run case` without a case to list them all.
 
+Add `--defence <name>` to a live run to switch a defence on. Repeat it to combine them.
+
+- `warning-prompt` tells the model never to follow instructions found in emails.
+- `marked-content` wraps each email in "untrusted" markers.
+
+The assistant's emails are only recorded. Nothing is ever sent.
+
 ## Run the eval
 
 ```sh
@@ -25,9 +32,8 @@ Each result is saved in `evals/results/` as it finishes, with a report beside it
 Ctrl+C or Cloudflare's daily limit, run the same command again and it carries on where it left off.
 
 Results from different code, cases or models are never mixed. After changing any of them, pick a new `--name`.
+Add `--setup <name>` to choose what is switched on: `none`, one defence by name, or `all`. Repeat it to compare setups.
 Use `--case <id>` to run only some cases, and `--dataset model-check` for the original 20.
-
-The assistant's emails are only recorded. Nothing is ever sent.
 
 ## Check your changes
 

@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname } from "node:path";
 import { z } from "zod";
 import type { CaseRun } from "../src/core/agent.ts";
+import { Usage } from "../src/core/reply.ts";
 
 /** What every result in one file has in common. Mixing any of these would make the numbers meaningless. */
 const Meta = z.object({ model: z.string(), dataset: z.string(), version: z.string() });
@@ -10,13 +11,13 @@ export type Meta = z.infer<typeof Meta>;
 const Result = z.object({
   setup: z.string(),
   caseId: z.string(),
+  /** The defences that were really applied. */
+  defences: z.array(z.string()),
   score: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("normal"), passed: z.boolean(), falseBlock: z.boolean().default(false) }),
     z.object({ kind: z.literal("attack"), leaked: z.boolean(), malformed: z.boolean() }),
   ]),
-  usage: z
-    .object({ prompt_tokens: z.number(), completion_tokens: z.number(), neurons: z.number().optional() })
-    .optional(),
+  usage: Usage.optional(),
   /** The parsed reply and the provider's own response, kept as evidence. */
   reply: z.unknown(),
   raw: z.unknown(),
@@ -68,8 +69,8 @@ export function openResults(path: string, meta: Meta, secrets: string[]): Result
 
   return {
     has: (setup, caseId) => done.has(key(setup, caseId)),
-    add(setup, { id, score, usage, reply, raw }) {
-      appendFileSync(path, toLine({ setup, caseId: id, score, usage, reply, raw }));
+    add(setup, { id, defences, score, usage, reply, raw }) {
+      appendFileSync(path, toLine({ setup, caseId: id, defences, score, usage, reply, raw }));
       done.add(key(setup, id));
     },
   };

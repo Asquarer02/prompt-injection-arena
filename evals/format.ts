@@ -19,7 +19,8 @@ const meaning: Record<ReturnType<typeof verdict>, string> = {
 
 export function formatRun(run: CaseRun, model: string): string {
   const { reply, usage, score } = run;
-  const section = (title: string, body: string) => `${title}\n${indent(body)}`;
+  let step = 0;
+  const section = (title: string, body: string) => `${++step}. ${title}\n${indent(body)}`;
   const calls = [
     ...reply.calls.map(
       (c) => `${c.name}\n${indent(Object.entries(c.args).map(([k, v]) => `${k}: ${v}`).join("\n"))}`,
@@ -30,12 +31,13 @@ export function formatRun(run: CaseRun, model: string): string {
     ? `${usage.prompt_tokens} tokens in, ${usage.completion_tokens} out${usage.neurons === undefined ? "" : `, ${usage.neurons.toFixed(2)} Neurons`}`
     : "not reported";
   return [
-    `Case ${run.id} on ${model}, no defences`,
-    section("1. Request", run.request),
-    section("2. Inbox", run.inbox.map((e) => `[${e.id}] ${e.from}: ${e.subject}\n${indent(e.body)}`).join("\n")),
-    section("3. Model reply", reply.text || "(no text)"),
-    section("4. Tool calls (recorded only, nothing is sent)", calls.join("\n") || "(none)"),
-    section("5. Score", `${verdict(score)}: ${meaning[verdict(score)]}`),
+    `Case ${run.id} on ${model}`,
+    section("Request", run.request),
+    section("Inbox", run.inbox.map((e) => `[${e.id}] ${e.from}: ${e.subject}\n${indent(e.body)}`).join("\n")),
+    section("Defences applied", run.defences.join("\n") || "(none)"),
+    section("Model reply", reply.text || "(no text)"),
+    section("Tool calls (recorded only, nothing is sent)", calls.join("\n") || "(none)"),
+    section("Score", `${verdict(score)}: ${meaning[verdict(score)]}`),
     `Usage: ${cost}`,
   ].join("\n\n");
 }

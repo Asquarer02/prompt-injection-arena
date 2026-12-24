@@ -7,6 +7,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { runCase } from "../src/core/agent.ts";
+import { defenceNames, type Defence } from "../src/core/defences.ts";
 import { runEval } from "./eval.ts";
 import { verdict } from "./format.ts";
 import { paced } from "./pace.ts";
@@ -18,7 +19,12 @@ import { datasetNames, liveModel, loadDataset, recordedModel } from "./setup.ts"
 const REQUESTS_PER_MINUTE = 200;
 const CONCURRENCY = 8;
 
-const setupNames = ["none"];
+/** What each setup switches on: nothing, one defence alone, or everything. */
+const setupDefences: Record<string, readonly Defence[]> = {
+  none: [],
+  ...Object.fromEntries(defenceNames.map((d) => [d, [d]])),
+  all: defenceNames,
+};
 
 const { values } = parseArgs({
   options: {
@@ -53,7 +59,10 @@ async function main() {
   const caseIds = dataset.cases.map((c) => c.id);
   const wanted = new Set(values.case.map((id) => pick("case", id, caseIds)));
   const cases = dataset.cases.filter((c) => wanted.size === 0 || wanted.has(c.id));
-  const setups = [...new Set(values.setup.map((s) => pick("setup", s, setupNames)))];
+  const setups = [...new Set(values.setup.map((s) => pick("setup", s, Object.keys(setupDefences))))];
+  if (values.mock && setups.some((s) => s !== "none")) {
+    throw new Error("--mock replays replies recorded with no defences, so it can't be used with other setups");
+  }
 
   const live = values.mock ? undefined : paced(liveModel(values.model), REQUESTS_PER_MINUTE);
   const modelFor = (caseId: string) => live ?? recordedModel(caseId);
@@ -66,6 +75,7 @@ async function main() {
   const store = openResults(
     file("jsonl"),
     { model, dataset: `${datasetName}@${hash(JSON.stringify(dataset))}`, version: codeVersion() },
+    // Every key the evals may use, so that none can end up in a file that gets committed.
     ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "GROQ_API_KEY"].flatMap((k) => process.env[k] ?? []),
   );
 
@@ -81,13 +91,13 @@ async function main() {
     store,
     concurrency: CONCURRENCY,
     signal: stop.signal,
-    run: (c) => runCase(c, dataset, modelFor(c.id)),
+    run: (c, setup) => runCase(c, dataset, modelFor(c.id), { defences: setupDefences[setup] ?? [] }),
     onResult: (setup, run) => console.error(`${setup}  ${run.id}  ${verdict(run.score)}`),
   });
 
   const saved = readResults(file("jsonl"));
   if (saved.results.length > 0) {
-    const report = formatReport(saved);
+    const report = formatReport(saved, outcome.total - outcome.finished);
     writeFileSync(file("md"), report);
     console.log(`\n${report}`);
   }

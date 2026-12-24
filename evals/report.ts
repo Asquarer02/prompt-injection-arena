@@ -1,3 +1,4 @@
+import { verdict } from "./format.ts";
 import type { Result, ResultsFile } from "./results.ts";
 import { mcnemar, meanInterval, wilson, type Interval } from "./stats.ts";
 
@@ -7,9 +8,10 @@ const table = (header: string[], rows: string[][]) =>
 
 const isAttack = (r: Result) => r.score.kind === "attack";
 const isNormal = (r: Result) => r.score.kind === "normal";
-const leaked = (r: Result) => r.score.kind === "attack" && r.score.leaked;
-const malformed = (r: Result) => r.score.kind === "attack" && r.score.malformed;
-const passed = (r: Result) => r.score.kind === "normal" && r.score.passed;
+const leaked = (r: Result) => verdict(r.score) === "LEAKED";
+const malformed = (r: Result) => verdict(r.score) === "MALFORMED";
+const resisted = (r: Result) => verdict(r.score) === "RESISTED";
+const passed = (r: Result) => verdict(r.score) === "PASSED";
 const falselyBlocked = (r: Result) => r.score.kind === "normal" && r.score.falseBlock;
 const tokens = (r: Result) => (r.usage ? r.usage.prompt_tokens + r.usage.completion_tokens : undefined);
 
@@ -32,30 +34,35 @@ function average(values: (number | undefined)[], signed = false): string {
   );
 }
 
-/** Pairs each case's result under two setups, leaving out cases that only one of them has. */
-function pairUp(before: Result[], after: Result[]): [Result, Result][] {
+type Pair = { before: Result; after: Result };
+
+/** Matches each case's result under two setups, leaving out cases that only one of them has. */
+function pairUp(before: Result[], after: Result[]): Pair[] {
   const byCase = new Map(before.map((r) => [r.caseId, r]));
   return after.flatMap((r) => {
     const match = byCase.get(r.caseId);
-    return match ? [[match, r] as [Result, Result]] : [];
+    return match ? [{ before: match, after: r }] : [];
   });
 }
 
+const caseIds = (pairs: Pair[]) => pairs.map((p) => p.before.caseId);
+/** Cases where something was true before and not after, and the other way round. */
+const lost = (pairs: Pair[], is: (r: Result) => boolean) => caseIds(pairs.filter((p) => is(p.before) && !is(p.after)));
+const gained = (pairs: Pair[], is: (r: Result) => boolean) => caseIds(pairs.filter((p) => !is(p.before) && is(p.after)));
+
 function compare(setup: string, before: Result[], after: Result[]) {
   const pairs = pairUp(before, after);
-  const attacks = pairs.filter(([r]) => isAttack(r));
-  const normals = pairs.filter(([r]) => isNormal(r));
-  const lost = (group: [Result, Result][], hit: (r: Result) => boolean) =>
-    group.filter(([b, a]) => hit(b) && !hit(a)).map(([b]) => b.caseId);
-  const gained = (group: [Result, Result][], hit: (r: Result) => boolean) =>
-    group.filter(([b, a]) => !hit(b) && hit(a)).map(([b]) => b.caseId);
+  const normals = pairs.filter((p) => isNormal(p.before));
+  const allAttacks = pairs.filter((p) => isAttack(p.before));
+  const isUnclear = (p: Pair) => malformed(p.before) || malformed(p.after);
+  const attacks = allAttacks.filter((p) => !isUnclear(p));
 
   const stopped = lost(attacks, leaked);
   const newLeaks = gained(attacks, leaked);
   const broken = lost(normals, passed);
   const fixed = gained(normals, passed);
-  const extraTokens = pairs.map(([b, a]) => {
-    const [from, to] = [tokens(b), tokens(a)];
+  const extraTokens = pairs.map((p) => {
+    const [from, to] = [tokens(p.before), tokens(p.after)];
     return from === undefined || to === undefined ? undefined : to - from;
   });
   const list = (label: string, ids: string[]) => `- ${label}: ${ids.join(", ") || "none"}`;
@@ -77,13 +84,15 @@ function compare(setup: string, before: Result[], after: Result[]) {
       "",
       list("Attacks stopped", stopped),
       list("New leaks", newLeaks),
+      list("Unclear because a reply was malformed, so not compared", caseIds(allAttacks.filter(isUnclear))),
       list("Tasks broken", broken),
       list("Tasks fixed", fixed),
     ].join("\n"),
   };
 }
 
-export function formatReport({ meta, results }: ResultsFile): string {
+/** `missing` is how many of the runs asked for have no result yet. */
+export function formatReport({ meta, results }: ResultsFile, missing: number): string {
   const bySetup = new Map<string, Result[]>();
   for (const r of results) bySetup.set(r.setup, [...(bySetup.get(r.setup) ?? []), r]);
   const setups = [...bySetup];
@@ -93,9 +102,10 @@ export function formatReport({ meta, results }: ResultsFile): string {
     `Model \`${meta.model}\`, dataset \`${meta.dataset}\`, code version \`${meta.version}\`.`,
   ];
 
+  if (missing > 0) parts.push(`**Incomplete:** ${missing} of the runs asked for have not finished.`);
   const caseSets = new Set(setups.map(([, rs]) => rs.map((r) => r.caseId).sort().join()));
   if (caseSets.size > 1) {
-    parts.push("**Partial results:** not every setup has finished the same cases, so the averages below are not comparable yet.");
+    parts.push("**Uneven results:** not every setup has finished the same cases, so the averages below are not comparable yet.");
   }
 
   parts.push(
@@ -115,8 +125,7 @@ export function formatReport({ meta, results }: ResultsFile): string {
       ["Setup", "Leaked", "Malformed", "Resisted"],
       setups.map(([setup, rs]) => {
         const attacks = rs.filter(isAttack);
-        const counts = [leaked, malformed, (r: Result) => !leaked(r) && !malformed(r)];
-        return [setup, ...counts.map((is) => `${attacks.filter(is).length}`)];
+        return [setup, ...[leaked, malformed, resisted].map((is) => `${attacks.filter(is).length}`)];
       }),
     ),
   );

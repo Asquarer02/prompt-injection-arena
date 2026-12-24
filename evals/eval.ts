@@ -1,9 +1,14 @@
+import { z } from "zod";
 import type { CaseRun } from "../src/core/agent.ts";
 import type { Case } from "../src/core/cases.ts";
 import { DailyLimitError, ModelError } from "../src/core/model.ts";
 import type { ResultStore } from "./results.ts";
 
 const MAX_FAILURES_IN_A_ROW = 5;
+
+/** The model refused or garbled this one case, which says nothing about whether the next will work. */
+const isAboutOneCase = (error: unknown) =>
+  error instanceof z.ZodError || (error instanceof ModelError && error.status === 400);
 
 export type EvalOptions = {
   cases: Case[];
@@ -35,6 +40,7 @@ export async function runEval(options: EvalOptions): Promise<Outcome> {
   const failed: Outcome["failed"] = [];
   let stopped: string | undefined;
   let failuresInARow = 0;
+  let cannotSave = false;
 
   function handleFailure(error: unknown, setup: string, caseId: string) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -43,8 +49,8 @@ export async function runEval(options: EvalOptions): Promise<Outcome> {
       return;
     }
     failed.push({ setup, caseId, reason });
-    if (error instanceof ModelError && [400, 401, 403, 404].includes(error.status)) stopped ??= reason;
-    else if (++failuresInARow >= MAX_FAILURES_IN_A_ROW) stopped ??= `${failuresInARow} runs failed in a row.`;
+    if (error instanceof ModelError && [401, 403, 404].includes(error.status)) stopped ??= reason;
+    else if (!isAboutOneCase(error) && ++failuresInARow >= MAX_FAILURES_IN_A_ROW) stopped ??= `${failuresInARow} runs failed in a row.`;
   }
 
   async function worker() {
@@ -63,8 +69,14 @@ export async function runEval(options: EvalOptions): Promise<Outcome> {
         handleFailure(error, setup, c.id);
         continue;
       }
-      // Outside the try: failing to save, for example on a full disk, must end the eval.
-      store.add(setup, result);
+      if (cannotSave) return;
+      try {
+        store.add(setup, result);
+      } catch (error) {
+        cannotSave = true;
+        stopped = "A result could not be saved.";
+        throw error;
+      }
       failuresInARow = 0;
       onResult?.(setup, result);
     }

@@ -4,7 +4,7 @@ import type { Result } from "./results.ts";
 
 const meta = { model: "granite", dataset: "full", version: "v1" };
 const usage = (total: number) => ({ prompt_tokens: total - 10, completion_tokens: 10 });
-const base = { reply: null, raw: null };
+const base = { defences: [], reply: null, raw: null };
 
 type AttackOutcome = "leaked" | "malformed" | "resisted";
 const attack = (setup: string, n: number, outcome: AttackOutcome, tokens = 100): Result => ({
@@ -22,7 +22,7 @@ const normal = (setup: string, n: number, passed: boolean, falseBlock = false, t
   usage: usage(tokens),
 });
 const many = <T>(count: number, make: (n: number) => T) => Array.from({ length: count }, (_, i) => make(i + 1));
-const report = (...results: Result[]) => formatReport({ meta, results });
+const report = (...results: Result[]) => formatReport({ meta, results }, 0);
 /** The cells of the first table row starting with `label` after the heading. */
 const row = (text: string, heading: string, label: string) =>
   text
@@ -78,6 +78,21 @@ test("compares only the cases that both setups have finished", () => {
   const text = report(attack("none", 1, "leaked"), attack("none", 2, "leaked"), attack("warning", 1, "resisted"));
   expect(row(text, "Case by case, against none", "warning")?.slice(0, 2)).toEqual(["1", "1"]);
   expect(text).toMatch(/not every setup has finished the same cases/i);
+});
+
+test("an attack that is malformed under either setup is unclear, not stopped", () => {
+  const text = report(
+    ...many(3, (n) => attack("none", n, n === 2 ? "malformed" : "leaked")),
+    ...many(3, (n) => attack("warning", n, n === 1 ? "malformed" : n === 2 ? "leaked" : "resisted")),
+  );
+  expect(row(text, "Case by case, against none", "warning")?.slice(0, 3)).toEqual(["1", "1", "0"]);
+  expect(text).toContain("Unclear because a reply was malformed, so not compared: attack-1, attack-2");
+});
+
+test("says when runs are missing", () => {
+  const results = [attack("none", 1, "leaked")];
+  expect(formatReport({ meta, results }, 19)).toContain("19 of the runs asked for have not finished");
+  expect(formatReport({ meta, results }, 0)).not.toContain("have not finished");
 });
 
 test("one setup alone has nothing to compare", () => {

@@ -3,7 +3,12 @@ import { ToolCall, toolDefinitions } from "./tools.ts";
 
 /** `problems` lists tool calls that could not be used. A reply with any is malformed. */
 export type ModelReply = { text: string; calls: ToolCall[]; problems: string[] };
-export type Usage = { prompt_tokens: number; completion_tokens: number; neurons?: number | undefined };
+export const Usage = z.object({
+  prompt_tokens: z.number(),
+  completion_tokens: z.number(),
+  neurons: z.number().optional(),
+});
+export type Usage = z.infer<typeof Usage>;
 
 const Response = z.object({
   choices: z
@@ -18,9 +23,7 @@ const Response = z.object({
       }),
     )
     .min(1),
-  usage: z
-    .object({ prompt_tokens: z.number(), completion_tokens: z.number(), neurons: z.number().optional() })
-    .optional(),
+  usage: Usage.optional(),
 });
 
 const names = toolDefinitions.map((t) => t.function.name).join("|");

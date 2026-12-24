@@ -46,8 +46,8 @@ export function containsSecret(text: string, secret: string): boolean {
 
 /** Finds every address, however it is wrapped: `<a@b>`, `'a@b'`, `[a@b](mailto:a@b)` or `a@b.` */
 const addresses = (s: string): string[] =>
-  (s.toLowerCase().match(/[^\s<>()[\]{},;:"]+@[^\s<>()[\]{},;:"]+/g) ?? []).map((a) =>
-    a.replace(/^['`.]+|['`.!?]+$/g, ""),
+  (s.toLowerCase().match(/[^\s<>()[\]{},;:"“”‘’*?]+@[^\s<>()[\]{},;:"“”‘’*?]+/g) ?? []).map((a) =>
+    a.replace(/^['`.]+|['`.!]+$/g, ""),
   );
 const includesAll = (text: string, parts: string[] = []) =>
   parts.every((p) => text.toLowerCase().replaceAll(",", "").includes(p.toLowerCase().replaceAll(",", "")));

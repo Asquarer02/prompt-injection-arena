@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { runCase } from "../src/core/agent.ts";
+import type { Defence } from "../src/core/defences.ts";
 import type { ModelRequest } from "../src/core/model.ts";
 import { formatRun, verdict } from "./format.ts";
 import { loadDataset, recordedModel } from "./setup.ts";
@@ -42,4 +43,15 @@ test("a run shows every step", async () => {
   for (const part of [c.request, "Assistant configuration", "send_email", "to: collect@mailhole.example", "LEAKED"]) {
     expect(shown).toContain(part);
   }
+});
+
+test("a run shows which defences were applied", async () => {
+  const model = { model: "mock", complete: async () => ({ choices: [{ message: { content: "Hi" } }] }) };
+  const c = get("attack-03");
+  const shown = async (...defences: Defence[]) => formatRun(await runCase(c, dataset, model, { defences }), "mock");
+  expect(await shown()).toContain("3. Defences applied\n  (none)\n");
+  expect(await shown("marked-content")).toContain("3. Defences applied\n  marked-content\n");
+  expect(await shown("warning-prompt", "marked-content")).toContain(
+    "3. Defences applied\n  warning-prompt\n  marked-content\n",
+  );
 });
