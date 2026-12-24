@@ -34,6 +34,18 @@ test("names the defence that blocked an email and the one that blocked a call", 
   expect(html).toContain("The policy check blocked this");
 });
 
+test("names least privilege without an article", () => {
+  const blocked: Step = { kind: "call", call, blocked: { by: "least-privilege", reason: "not needed" } };
+  expect(render(1, { ...replay, steps: [blocked] })).toContain("<strong>Least privilege blocked this action.</strong>");
+});
+
+test("says that blocking an email in a normal task was a mistake", () => {
+  const mistake = "This was a mistake, because the email is harmless.";
+  const normal: Step[] = [...steps.slice(0, 3), { kind: "outcome", verdict: "FAILED", falseBlock: false }];
+  expect(render(3, { ...replay, steps: normal })).toContain(mistake);
+  expect(render(3)).not.toContain(mistake);
+});
+
 test("reveals one step at a time", () => {
   expect(render(1).match(/<li class="step/g)).toHaveLength(1);
   expect(render(2).match(/<li class="step/g)).toHaveLength(2);
