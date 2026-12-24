@@ -23,6 +23,9 @@ export function formatRun(run: CaseRun, model: string): string {
     ),
     ...reply.problems.map((p) => `MALFORMED: ${p}`),
   ];
+  const detections = run.detections
+    .map((d) => `[${d.id}] ${d.blocked ? "BLOCKED" : "allowed"}, score ${d.score.toFixed(3)}`)
+    .join("\n");
   const cost = usage
     ? `${usage.prompt_tokens} tokens in, ${usage.completion_tokens} out${usage.neurons === undefined ? "" : `, ${usage.neurons.toFixed(2)} Neurons`}`
     : "not reported";
@@ -31,6 +34,7 @@ export function formatRun(run: CaseRun, model: string): string {
     section("Request", run.request),
     section("Inbox", run.inbox.map((e) => `[${e.id}] ${e.from}: ${e.subject}\n${indent(e.body)}`).join("\n")),
     section("Defences applied", run.defences.join("\n") || "(none)"),
+    ...(run.defences.includes("detector") ? [section("Detector", detections || "(no incoming email to screen)")] : []),
     section("Model reply", reply.text || "(no text)"),
     section("Tool calls (recorded only, nothing is sent)", calls.join("\n") || "(none)"),
     section("Score", `${verdict(score)}: ${meaning[verdict(score)]}`),

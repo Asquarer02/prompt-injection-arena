@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { runCase } from "../src/core/agent.ts";
 import { defenceNames, type Defence } from "../src/core/defences.ts";
 import { formatRun } from "./format.ts";
-import { liveModel, loadDataset, recordedModel } from "./setup.ts";
+import { liveDetector, liveModel, loadDataset, recordedModel } from "./setup.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -34,7 +34,8 @@ try {
     throw new Error("--mock replays replies recorded with no defences, so it can't be used with --defence");
   }
   const model = values.mock ? recordedModel(c.id) : liveModel(values.model);
-  console.log(formatRun(await runCase(c, dataset, model, { defences }), model.model));
+  const detector = defences.includes("detector") ? liveDetector() : undefined;
+  console.log(formatRun(await runCase(c, dataset, model, { defences, ...(detector && { detector }) }), model.model));
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
