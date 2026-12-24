@@ -16,6 +16,9 @@ export class ModelError extends Error {
   }
 }
 
+/** The provider's free allowance for today is spent, so retrying before it resets is pointless. */
+export class DailyLimitError extends Error {}
+
 export function workersAi(options: {
   accountId: string;
   token: string;

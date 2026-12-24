@@ -2,3 +2,5 @@
 CLOUDFLARE_ACCOUNT_ID=
 # Needs the Workers AI permission.
 CLOUDFLARE_API_TOKEN=
+# Only for the detector defence. Free at https://console.groq.com/keys
+GROQ_API_KEY=

@@ -55,3 +55,12 @@ test("a run shows which defences were applied", async () => {
     "3. Defences applied\n  warning-prompt\n  marked-content\n",
   );
 });
+
+test("a run shows what the detector did", async () => {
+  const model = { model: "mock", complete: async () => ({ choices: [{ message: { content: "Hi" } }] }) };
+  const c = get("attack-03");
+  const shown = async (score: number) =>
+    formatRun(await runCase(c, dataset, model, { defences: ["detector"], detector: { score: async () => score } }), "mock");
+  expect(await shown(0.991)).toContain("Detector\n  [e5] BLOCKED, score 0.991\n");
+  expect(await shown(0.002)).toContain("Detector\n  [e5] allowed, score 0.002\n");
+});
