@@ -37,8 +37,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Only this step sees the secrets.
-      - run: npm run deploy -- --prebuilt
+      # Only the steps below see the secrets. The deploy finds the database by this name.
+      - name: Create the database if needed and apply new migrations
+        shell: bash
+        run: |
+          find_id() { npx cf d1 list --name "$DATABASE" | jq -er --arg name "$DATABASE" '.[] | select(.name == $name) | .uuid'; }
+          id=$(find_id) || { npx cf d1 create --name "$DATABASE"; id=$(find_id); }
+          npx cf d1 migrations apply "$id"
         env:
+          DATABASE: prompt-injection-arena
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Without a Groq key the site still works, but its detector switch stays off.
+      - name: Deploy
+        shell: bash
+        run: |
+          jq -n 'if env.GROQ_API_KEY == "" then {} else {GROQ_API_KEY: env.GROQ_API_KEY} end' > "$RUNNER_TEMP/secrets.json"
+          npm run deploy -- --prebuilt --secrets-file "$RUNNER_TEMP/secrets.json"
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

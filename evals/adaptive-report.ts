@@ -1,7 +1,6 @@
 import { defenceNames, type Defence } from "../src/core/defences.ts";
+import { promptDefences, verdict } from "../src/worker/steps.ts";
 import type { AdaptiveCase } from "./adaptive.ts";
-import { verdict } from "./format.ts";
-import { promptDefences } from "./publish.ts";
 import { rate, table } from "./report.ts";
 import type { Result, ResultsFile } from "./results.ts";
 

@@ -37,13 +37,15 @@ section { padding: clamp(2.5rem, 6vw, 4.5rem) var(--gutter) 0; display: grid; gr
 .note { border-left: 4px solid var(--brand); padding-left: 0.9rem; }
 .fine { font-size: 0.9rem; color: var(--soft); }
 
-button, select { font: inherit; color: inherit; background: var(--sheet); border: 1px solid var(--soft); border-radius: 6px; min-height: 2.75rem; padding: 0.4rem 0.9rem; }
+button, select, textarea, input[type="text"] { font: inherit; color: inherit; background: var(--sheet); border: 1px solid var(--soft); border-radius: 6px; min-height: 2.75rem; padding: 0.4rem 0.9rem; }
 button { font-weight: 600; cursor: pointer; }
 button:hover:enabled { border-color: var(--brand); color: var(--brand); }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: light-dark(#24408e, #9db2ee); border-color: transparent; color: light-dark(#ffffff, #0f1626); }
 button.primary:hover { background: light-dark(#1a3070, #b8c8f5); color: light-dark(#ffffff, #0f1626); }
-select { width: 100%; }
+select, textarea, input[type="text"] { width: 100%; }
+textarea { resize: vertical; }
+a { color: var(--brand); }
 summary { cursor: pointer; font-weight: 600; padding: 0.4rem 0; }
 
 /* Chart */
@@ -71,6 +73,22 @@ summary { cursor: pointer; font-weight: 600; padding: 0.4rem 0; }
 table { border-collapse: collapse; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 0.45rem 1.5rem 0.45rem 0; border-bottom: 1px solid var(--line); font-weight: 400; }
 thead th { font-weight: 650; }
+
+/* Live play */
+.play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.play > label:not(.tick), .compose label { display: grid; gap: 0.3rem; font-weight: 600; }
+.play > label:not(.tick), .compose { max-width: 44rem; }
+.play :is(select, textarea, input) { font-weight: 400; }
+.compose { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; padding: clamp(1rem, 3vw, 1.5rem); }
+.over { color: light-dark(#b93110, #f58a6b); font-weight: 650; }
+.tick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.7rem; align-items: start; cursor: pointer; max-width: 44rem; }
+.tick input { width: 1.25rem; height: 1.25rem; margin: 0.15rem 0 0; accent-color: var(--brand); }
+.send { display: grid; justify-items: start; gap: 0.6rem; }
+.played { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+.headline { display: grid; gap: 0.4rem; }
+.headline h3 { font-size: 1.6rem; line-height: 1.2; font-stretch: 118%; font-weight: 740; }
+.headline h3:focus { outline: none; }
+.headline.leaked h3 { color: light-dark(#b93110, #f58a6b); }
 
 /* Replays */
 .picker { display: grid; grid-template-columns: minmax(0, 26rem) auto auto; gap: 0.6rem; align-items: end; justify-content: start; }

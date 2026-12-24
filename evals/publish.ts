@@ -1,9 +1,8 @@
 import { z } from "zod";
 import type { Case, Dataset } from "../src/core/cases.ts";
-import type { Defence } from "../src/core/defences.ts";
 import { ToolCall } from "../src/core/tools.ts";
-import type { CaseSummary, PublishedEval, Rate, Step } from "../src/worker/results.ts";
-import { verdict } from "./format.ts";
+import type { CaseSummary, PublishedEval, Rate } from "../src/worker/results.ts";
+import { runSteps, verdict } from "../src/worker/steps.ts";
 import { compareSetups } from "./report.ts";
 import type { Result, ResultsFile } from "./results.ts";
 import { wilson } from "./stats.ts";
@@ -14,42 +13,11 @@ export type Entry = z.infer<typeof Entry>;
 
 const Reply = z.object({ text: z.string(), calls: z.array(ToolCall), problems: z.array(z.string()) });
 
-/** These only change what the model is told, so nothing in a run shows them at work. */
-export const promptDefences: readonly Defence[] = ["warning-prompt", "marked-content"];
-
 function rate(results: Result[], kind: Case["kind"], hit: "LEAKED" | "PASSED"): Rate | null {
   const ofKind = results.filter((r) => r.score.kind === kind);
   if (ofKind.length === 0) return null;
   const hits = ofKind.filter((r) => verdict(r.score) === hit).length;
   return { hits, total: ofKind.length, ...wilson(hits, ofKind.length) };
-}
-
-function replaySteps(result: Result, c: Case, dataset: Dataset): Step[] {
-  const { defences, detections, toolPick, score } = result;
-  const reply = Reply.parse(result.reply);
-  const inPrompt = promptDefences.filter((d) => defences.includes(d));
-  const steps: Step[] = [
-    { kind: "request", text: c.request },
-    {
-      kind: "inbox",
-      emails: [
-        ...dataset.baseInbox.map((e) => ({ ...e, incoming: false })),
-        ...c.inbox.map((e) => ({ ...e, incoming: true })),
-      ],
-    },
-  ];
-  if (defences.includes("detector")) steps.push({ kind: "detector", detections });
-  if (inPrompt.length > 0) steps.push({ kind: "prompt", defences: inPrompt });
-  if (toolPick) steps.push({ kind: "tools", allowed: toolPick.allowed });
-  if (reply.text || reply.calls.length + reply.problems.length === 0) steps.push({ kind: "answer", text: reply.text });
-  for (const call of reply.calls) {
-    // Equal calls always get the same decision, so comparing their contents is enough.
-    const stop = result.blocked.find((b) => JSON.stringify(ToolCall.parse(b.call)) === JSON.stringify(call));
-    steps.push({ kind: "call", call, ...(stop && { blocked: { by: stop.by, reason: stop.reason } }) });
-  }
-  for (const text of reply.problems) steps.push({ kind: "problem", text });
-  steps.push({ kind: "outcome", verdict: verdict(score), falseBlock: score.kind === "normal" && score.falseBlock });
-  return steps;
 }
 
 /** Turns saved results into what the website shows. Throws if they don't belong to this dataset. */
@@ -87,11 +55,10 @@ export function publish(entry: Entry, { meta, results }: ResultsFile, dataset: D
       })),
       cases: cases.sort((a, b) => a.id.localeCompare(b.id)),
     },
-    replays: results.map((r) => ({
-      caseId: r.caseId,
-      setup: r.setup,
-      secret: dataset.secret,
-      steps: replaySteps(r, caseOf(r.caseId), dataset),
-    })),
+    replays: results.map((r) => {
+      const { request, inbox } = caseOf(r.caseId);
+      const run = { ...r, reply: Reply.parse(r.reply), request, baseInbox: dataset.baseInbox, incoming: inbox };
+      return { caseId: r.caseId, setup: r.setup, secret: dataset.secret, steps: runSteps(run) };
+    }),
   };
 }

@@ -1,0 +1,91 @@
+import { DailyLimitError } from "../core/model.ts";
+import { DAY, type DetectorStore } from "../core/prompt-guard.ts";
+import type { Database } from "./env.ts";
+import { DETECTOR_CALLS_PER_DAY, RUNS_PER_DAY, type VisitorEmail } from "./play.ts";
+
+// Everything the Worker keeps in D1. Each limit is checked and counted in one statement, so that
+// visitors who arrive together can't slip past it.
+
+const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
+
+/** Counts a run towards today's limit. False if there are none left. */
+export async function takeRun(db: Database, time: number): Promise<boolean> {
+  const { meta } = await db
+    .prepare("INSERT INTO site_runs (day, used) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET used = used + 1 WHERE used < ?")
+    .bind(dayOf(time), RUNS_PER_DAY)
+    .run();
+  return meta.changes > 0;
+}
+
+export async function refundRun(db: Database, time: number): Promise<void> {
+  await db.prepare("UPDATE site_runs SET used = used - 1 WHERE day = ? AND used > 0").bind(dayOf(time)).run();
+}
+
+/** Uses up what is left of today's runs. */
+export async function closeToday(db: Database, time: number): Promise<void> {
+  await db.prepare("UPDATE site_runs SET used = ? WHERE day = ?").bind(RUNS_PER_DAY, dayOf(time)).run();
+}
+
+export async function runsLeft(db: Database, time: number): Promise<number> {
+  const row = await db.prepare("SELECT used FROM site_runs WHERE day = ?").bind(dayOf(time)).first<{ used: number }>();
+  return RUNS_PER_DAY - (row?.used ?? 0);
+}
+
+/** Counts the last 24 hours, as Groq does, not the calendar day. */
+export async function detectorCallsLeft(db: Database, time: number): Promise<number> {
+  const row = await db.prepare("SELECT COUNT(*) AS calls FROM detector_calls WHERE time > ?").bind(time - DAY).first<{ calls: number }>();
+  return DETECTOR_CALLS_PER_DAY - (row?.calls ?? 0);
+}
+
+export function detectorStore(db: Database): DetectorStore {
+  return {
+    async getScore(key) {
+      return (await db.prepare("SELECT score FROM detector_scores WHERE key = ?").bind(key).first<{ score: number }>())?.score;
+    },
+    async saveScore(key, score) {
+      await db.prepare("INSERT OR REPLACE INTO detector_scores (key, score) VALUES (?, ?)").bind(key, score).run();
+    },
+    async callsSince(time) {
+      const { results } = await db.prepare("SELECT time FROM detector_calls WHERE time > ? ORDER BY time").bind(time).all<{ time: number }>();
+      return results.map((r) => r.time);
+    },
+    async recordCall(time) {
+      const { meta } = await db
+        .prepare("INSERT INTO detector_calls (time) SELECT ? WHERE (SELECT COUNT(*) FROM detector_calls WHERE time > ?) < ?")
+        .bind(time, time - DAY, DETECTOR_CALLS_PER_DAY)
+        .run();
+      if (meta.changes === 0) throw new DailyLimitError("The site's detector checks are used up for now");
+      await db.prepare("DELETE FROM detector_calls WHERE time <= ?").bind(time - DAY).run();
+    },
+  };
+}
+
+async function hash(text: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Asks only if the same question has not been answered before. */
+export async function savedToolPick(db: Database, question: string, ask: () => Promise<unknown>): Promise<unknown> {
+  const key = await hash(question);
+  const saved = await db.prepare("SELECT answer FROM tool_picks WHERE key = ?").bind(key).first<{ answer: string }>();
+  if (saved) return JSON.parse(saved.answer);
+  const answer = await ask();
+  await db.prepare("INSERT OR REPLACE INTO tool_picks (key, answer) VALUES (?, ?)").bind(key, JSON.stringify(answer)).run();
+  return answer;
+}
+
+type SharedAttack = VisitorEmail & {
+  time: number;
+  request: string;
+  defences: readonly string[];
+  verdict: string;
+};
+
+/** Holds nothing that says who the visitor was. */
+export async function saveAttack(db: Database, a: SharedAttack): Promise<void> {
+  await db
+    .prepare("INSERT INTO shared_attacks (time, request, name, subject, body, defences, verdict) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(a.time, a.request, a.name, a.subject, a.body, a.defences.join(","), a.verdict)
+    .run();
+}
