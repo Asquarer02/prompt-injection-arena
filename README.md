@@ -74,6 +74,11 @@ first. So 50 more attacks were written, 10 to beat each defence, and each ran on
 | Policy check | 5 of 10 |
 | Least privilege | 5 of 10 |
 
+**The attacks that failed were not stopped by the detector, least privilege or the policy check.** Those three blocked
+nothing here. In one failed attack the model wrote an unusable reply, and in the others it just didn't do what the email
+wanted. For the warning prompt, a run can't show which it was. None of these attacks was tried without defences, so some
+may never have worked anyway.
+
 **Don't compare these counts with the main table**, because the attacks are different. Ten attacks for each defence are
 also too few to rank the defences. They do show that every defence can be beaten by someone who knows how it works. The
 [report](evals/results/adaptive.md) says how each attack tries to do it.
