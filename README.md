@@ -9,6 +9,8 @@ With no defences, **20 of 40** attacks worked. With all five switched on, **7 of
 
 **[Write your own attack, or replay every one of these, on the live site](https://prompt-injection-arena.asquarer02.workers.dev)**
 
+For the story in plain words, read [the article](docs/article.md).
+
 [Results](#results) · [How it works](#how-it-works) · [The five defences](#the-five-defences) ·
 [Play it yourself](#play-it-yourself) · [Quick start](#quick-start) · [Reproduce the results](#reproduce-the-results) · [Limitations](#limitations) ·
 [Project status](#project-status) · [Development](#development) · [License](#license)
@@ -96,8 +98,9 @@ the same cases, so they differ from the main table.
 | gpt-oss-20b | All defences | 3 of 28 | 11 of 12 |
 
 **The larger model was not clearly safer or less safe.** The differences between the models could be chance. On both, far
-fewer attacks worked with all five defences on. In three of the `gpt-oss-20b` attack runs, the model ran out of room
-before it answered. They count as not leaked here, and the [report](evals/results/comparison.md) lists them as unclear.
+fewer attacks worked with all five defences on. In three of the `gpt-oss-20b` attack runs, the model ran out of room:
+twice before it answered, and once while picking the tools for least privilege, which then blocked the leak by luck. They
+count as not leaked here, and the [report](evals/results/comparison.md) lists them as unclear.
 
 ## How it works
 
@@ -292,7 +295,7 @@ src/worker/    the website's API and the limits on live play, on a Cloudflare Wo
 src/web/       the website's page, in React
 migrations/    the database tables behind live play
 evals/         the cases, the scripts that run them, and saved results (see evals/README.md)
-docs/          pictures for this README
+docs/          the article, and pictures for it and this README
 ```
 
 ### Check your changes
@@ -356,6 +359,7 @@ npx cf d1 raw 00000000-0000-4000-8000-000000000000 --local --sql "INSERT OR REPL
 | --- | --- |
 | A feature is finished | [Project status](#project-status), and the section that describes it |
 | The main results | [Results](#results), following [Publish new results](#publish-new-results) |
+| The article's pictures | `docs/article/pictures.html`, then run `docs/article/render.mjs` |
 | Extra results, such as another model | A new heading under [Results](#results), kept apart from the main table |
 | A defence or its known weakness | [The five defences](#the-five-defences) and [Limitations](#limitations) |
 | A command or option | [Quick start](#quick-start) or [Reproduce the results](#reproduce-the-results) |
