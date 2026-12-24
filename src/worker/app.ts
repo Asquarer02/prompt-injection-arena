@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
+import type { Env } from "./env.ts";
+import { livePlay, type BaseInbox, type LiveOptions } from "./live.ts";
 import type { PublishedEval } from "./results.ts";
 
-export function createApp(evals: PublishedEval[]) {
-  const app = new Hono();
+export function createApp(evals: PublishedEval[], inbox: BaseInbox, options: LiveOptions = {}) {
+  const app = new Hono<{ Bindings: Env }>();
   app.use(secureHeaders());
 
   app.get("/api/evals", (c) => c.json(evals.map((e) => e.summary)));
@@ -15,6 +17,8 @@ export function createApp(evals: PublishedEval[]) {
       ?.replays.find((r) => r.setup === setup && r.caseId === caseId);
     return replay ? c.json(replay) : c.notFound();
   });
+
+  app.route("/api/play", livePlay(inbox, options));
 
   app.notFound((c) => c.json({ error: "Not found" }, 404));
   return app;

@@ -44,16 +44,33 @@ Use `--case <id>` to run only some cases, and `--dataset model-check` for the or
 npm run dev
 ```
 
-One Cloudflare Worker serves the page and its API. The page shows the evals listed in `evals/published.json`, and
+One Cloudflare Worker serves the page and its API. On this computer, live play needs a Cloudflare token for the model:
+run `CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... npm run dev`. The detector switch also needs `GROQ_API_KEY` in
+`.dev.vars`. Everything else works without either.
+
+The page shows the evals listed in `evals/published.json`, and
 opens on the first one. To publish new results, commit their `.jsonl` file from `evals/results/` and add its name to
 that list. The page itself needs no change. The build stops if the cases in the dataset have changed since a listed
 eval was made, because its replays would show the wrong emails.
 
-Every push to `main` deploys the site once the tests pass. This needs three things in the GitHub repository's settings,
-under Secrets and variables > Actions:
+### Limits on live play
 
-- the secret `CLOUDFLARE_API_TOKEN`, a token that can edit Workers scripts
+The Worker keeps these in a D1 database, which `npm run dev` sets up locally. The schema is in `migrations/`.
+
+- Each visitor gets about 5 runs a minute. Cloudflare counts them separately in each of its locations.
+- The whole site gets 300 runs a day, and starts again at 00:00 UTC. After that, or once Cloudflare's free allowance is
+  used up, the page shows saved replays instead.
+- The detector makes at most 80 new checks in 24 hours. When they run out, or Groq fails, only its switch is disabled.
+- An email can have 1,500 characters, and is saved only if the visitor ticks the box.
+
+### Deploy
+
+Every push to `main` deploys the site once the tests pass. This needs a few things in the GitHub repository's
+settings, under Secrets and variables > Actions:
+
+- the secret `CLOUDFLARE_API_TOKEN`, a token that can edit Workers scripts and D1. The deploy creates the database
 - the secret `CLOUDFLARE_ACCOUNT_ID`
+- the secret `GROQ_API_KEY`, only for the detector switch
 - the variable `DEPLOY`, set to `on`
 
 ## Check your changes
