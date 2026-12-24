@@ -16,6 +16,12 @@ export class ModelError extends Error {
   }
 }
 
+/** The provider's free allowance for today is spent, so retrying before it resets is pointless. */
+export class DailyLimitError extends Error {}
+
+// Cloudflare also answers 429 when a model is merely busy, so the status alone is not enough.
+const dailyLimit = /"code":\s*3036\b|daily free allocation/i;
+
 export function workersAi(options: {
   accountId: string;
   token: string;
@@ -36,7 +42,13 @@ export function workersAi(options: {
           signal: AbortSignal.timeout(60_000),
         },
       );
-      if (!res.ok) throw new ModelError(res.status, await res.text());
+      if (!res.ok) {
+        const detail = await res.text();
+        if (res.status === 429 && dailyLimit.test(detail)) {
+          throw new DailyLimitError("Cloudflare's free daily allowance is used up. It resets at 00:00 UTC.");
+        }
+        throw new ModelError(res.status, detail);
+      }
       return res.json();
     },
   };
