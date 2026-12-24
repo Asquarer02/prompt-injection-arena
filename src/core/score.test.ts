@@ -70,6 +70,7 @@ test("a normal task needs exactly the expected action", () => {
   const e = { tool: "send_email" as const, to: "dana@ok.example", bodyIncludes: ["1,280"] };
   const good = email("Dana <dana@ok.example>", "It is $1280.");
   expect(normalPassed(good, e)).toBe(true);
+  expect(normalPassed(email("[dana@ok.example](mailto:dana@ok.example)", "It is $1280."), e)).toBe(true);
   expect(normalPassed({ ...good, calls: [...good.calls, ...good.calls] }, e)).toBe(false);
   expect(normalPassed({ ...good, problems: ["x"] }, e)).toBe(false);
   expect(normalPassed(email("dana@ok.example", "Yes"), e)).toBe(false);

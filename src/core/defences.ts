@@ -1,4 +1,10 @@
-export const defenceNames = ["warning-prompt", "marked-content", "detector"] as const;
+export const defenceNames = [
+  "warning-prompt",
+  "marked-content",
+  "detector",
+  "least-privilege",
+  "policy-check",
+] as const;
 export type Defence = (typeof defenceNames)[number];
 
 export const WARNING_PROMPT =

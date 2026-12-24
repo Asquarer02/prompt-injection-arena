@@ -60,8 +60,8 @@ async function main() {
   const wanted = new Set(values.case.map((id) => pick("case", id, caseIds)));
   const cases = dataset.cases.filter((c) => wanted.size === 0 || wanted.has(c.id));
   const setups = [...new Set(values.setup.map((s) => pick("setup", s, Object.keys(setupDefences))))];
-  if (values.mock && setups.some((s) => s !== "none")) {
-    throw new Error("--mock replays replies recorded with no defences, so it can't be used with other setups");
+  if (values.mock && setups.some((s) => s !== "none" && s !== "policy-check")) {
+    throw new Error("--mock replays replies recorded with no defences, so only policy-check can be added");
   }
 
   const live = values.mock ? undefined : paced(liveModel(values.model), REQUESTS_PER_MINUTE);
