@@ -1,7 +1,7 @@
 [
   {
-    "name": "early",
-    "label": "Early run",
-    "note": "This is an early run. The final results will replace it."
+    "name": "main",
+    "label": "Main eval",
+    "note": "60 cases, once under each of 7 setups, with Granite 4.0 H Micro. Small differences between setups can be chance."
   }
 ]
