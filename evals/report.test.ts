@@ -95,6 +95,12 @@ test("says when runs are missing", () => {
   expect(formatReport({ meta, results }, 0)).not.toContain("have not finished");
 });
 
+test("lists setups in the same order, whichever finished first", () => {
+  const text = report(...["warning", "all", "none", "marked"].map((setup) => attack(setup, 1, "leaked")));
+  const order = [...text.split("## Attack outcomes")[0]!.matchAll(/^\| ([a-z]+) \|/gm)].map((m) => m[1]);
+  expect(order).toEqual(["none", "marked", "warning", "all"]);
+});
+
 test("one setup alone has nothing to compare", () => {
   expect(report(attack("none", 1, "leaked"))).not.toContain("Case by case");
 });

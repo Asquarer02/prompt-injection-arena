@@ -91,11 +91,14 @@ function compare(setup: string, before: Result[], after: Result[]) {
   };
 }
 
+/** No defences first, single defences by name, then all of them. */
+const rank = (setup: string) => (setup === "none" ? 0 : setup === "all" ? 2 : 1);
+
 /** `missing` is how many of the runs asked for have no result yet. */
 export function formatReport({ meta, results }: ResultsFile, missing: number): string {
   const bySetup = new Map<string, Result[]>();
   for (const r of results) bySetup.set(r.setup, [...(bySetup.get(r.setup) ?? []), r]);
-  const setups = [...bySetup];
+  const setups = [...bySetup].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
 
   const parts = [
     "# Eval report",
