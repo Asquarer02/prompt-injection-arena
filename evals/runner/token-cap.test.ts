@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { GRANITE, workersAi } from "../src/core/model.ts";
+import { GRANITE, workersAi } from "../../src/core/model.ts";
 import { maxTokensFor, withMaxTokens } from "./token-cap.ts";
 
 test("raises only the reply limit of a request", async () => {

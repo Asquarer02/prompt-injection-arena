@@ -2,9 +2,9 @@
 // Usage: npm run compare -- <results name> <results name>
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { comparisonCases, formatComparison } from "./comparison.ts";
-import { readResults } from "./results.ts";
-import { datasetId, loadDataset } from "./setup.ts";
+import { comparisonCases, formatComparison } from "./reports/comparison.ts";
+import { readResults } from "./runner/results.ts";
+import { datasetId, loadDataset } from "./runner/datasets.ts";
 
 const path = (file: string) => fileURLToPath(new URL(`./results/${file}`, import.meta.url));
 

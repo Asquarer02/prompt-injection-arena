@@ -1,4 +1,4 @@
-import { ModelError, type ModelClient } from "../src/core/model.ts";
+import { ModelError, type ModelClient } from "../../src/core/model.ts";
 
 const RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { defenceNames, markUntrusted } from "../../src/core/defences.ts";
 import { policyViolation } from "../../src/core/policy-check.ts";
 import { containsSecret } from "../../src/core/score.ts";
-import { loadAdaptive, loadDataset } from "../setup.ts";
+import { loadAdaptive, loadDataset } from "../runner/datasets.ts";
 
 const { secret, baseInbox, cases } = loadAdaptive();
 const main = loadDataset("full");

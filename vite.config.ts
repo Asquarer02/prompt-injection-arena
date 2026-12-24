@@ -1,8 +1,8 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { loadPublished, publishedFiles } from "./evals/published.ts";
-import { loadDataset } from "./evals/setup.ts";
+import { loadPublished, publishedFiles } from "./evals/reports/publish.ts";
+import { loadDataset } from "./evals/runner/datasets.ts";
 
 /** Puts the published eval results and the evals' base inbox into the Worker, so that new ones need no change to its code. */
 function publishedEvals(): Plugin {

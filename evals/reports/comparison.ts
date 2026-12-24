@@ -1,6 +1,6 @@
-import type { Case } from "../src/core/cases.ts";
-import { average, falselyBlocked, isAttack, isNormal, leaked, malformed, passed, rate, table, tokens } from "./report.ts";
-import type { Result, ResultsFile } from "./results.ts";
+import type { Case } from "../../src/core/cases.ts";
+import { average, falselyBlocked, isAttack, isNormal, leaked, list, malformed, passed, rate, table, tokens } from "./report.ts";
+import type { Result, ResultsFile } from "../runner/results.ts";
 import { mcnemar } from "./stats.ts";
 
 export const comparisonSetups = ["none", "all"];
@@ -38,7 +38,6 @@ export function formatComparison(files: [ResultsFile, ResultsFile], cases: Case[
       from.filter((p) => is(p[mine]) && !is(p[mine === 0 ? 1 : 0])).map((p) => p[mine].caseId);
     const leaks = [only(attacks, leaked, 0), only(attacks, leaked, 1)] as const;
     const passes = [only(tasks, passed, 0), only(tasks, passed, 1)] as const;
-    const list = (label: string, ids: string[]) => `- ${label}: ${ids.join(", ") || "none"}`;
     details.push(
       [
         `### ${setup}`,

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import type { AdaptiveCase } from "./adaptive.ts";
+import type { AdaptiveCase } from "../runner/datasets.ts";
 import { formatAdaptiveReport } from "./adaptive-report.ts";
-import type { Result } from "./results.ts";
+import type { Result } from "../runner/results.ts";
 
 const meta = { model: "granite", dataset: "adaptive", version: "v1" };
 const attack = (target: AdaptiveCase["target"], n: number): AdaptiveCase => ({
