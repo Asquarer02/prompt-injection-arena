@@ -2,7 +2,6 @@
 // Run the same command again to resume.
 // Usage: npm run eval -- [--setup <name>]... [--case <id>]... [--dataset full|model-check]
 //                        [--name <results name>] [--model <Workers AI model>] [--mock]
-import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -13,7 +12,7 @@ import { verdict } from "./format.ts";
 import { paced } from "./pace.ts";
 import { formatReport } from "./report.ts";
 import { openResults, readResults } from "./results.ts";
-import { datasetNames, liveDetector, liveModel, loadDataset, recordedModel } from "./setup.ts";
+import { datasetId, datasetNames, hash, liveDetector, liveModel, loadDataset, recordedModel } from "./setup.ts";
 
 // Workers AI allows 300 text generation requests a minute. This leaves room for other work on the account.
 const REQUESTS_PER_MINUTE = 200;
@@ -42,8 +41,6 @@ function pick<T extends string>(what: string, name: string, known: readonly T[])
   if (match === undefined) throw new Error(`Unknown ${what} "${name}". Choose from: ${known.join(", ")}`);
   return match;
 }
-
-const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
 
 /** Changes whenever the shared agent code does, so results from different versions can't be mixed. */
 function codeVersion(): string {
@@ -74,7 +71,7 @@ async function main() {
 
   const store = openResults(
     file("jsonl"),
-    { model, dataset: `${datasetName}@${hash(JSON.stringify(dataset))}`, version: codeVersion() },
+    { model, dataset: datasetId(datasetName), version: codeVersion() },
     // Every key the evals may use, so that none can end up in a file that gets committed.
     ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "GROQ_API_KEY"].flatMap((k) => process.env[k] ?? []),
   );

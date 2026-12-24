@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Dataset } from "../src/core/cases.ts";
@@ -14,6 +15,11 @@ export const datasetNames = Object.keys(datasets) as DatasetName[];
 
 /** The full dataset has 60 cases, including the 20 from the model check. */
 export const loadDataset = (name: DatasetName = "full"): Dataset => Dataset.parse(read(datasets[name]));
+
+export const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
+
+/** Names a dataset and its exact contents, so that results made with other cases can be told apart. */
+export const datasetId = (name: DatasetName) => `${name}@${hash(JSON.stringify(loadDataset(name)))}`;
 
 function loadSecrets(): void {
   const secrets = new URL("../.dev.vars", import.meta.url);
