@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { defenceNames } from "../core/defences.ts";
+import { defenceNames, type Defence } from "../core/defences.ts";
 import {
   emailLength,
   MAX_EMAIL_LENGTH,
@@ -16,7 +16,7 @@ import { setupName } from "./words.ts";
 const errorText: Record<Exclude<PlayError, "closed">, string> = {
   detector: "The detector can't check emails now, so it has been switched off. Send again to play without it.",
   "too-fast": "That's a lot of emails in one minute. Wait a moment, then send again.",
-  invalid: "This email can't be sent. Names and subjects can't contain < or >.",
+  invalid: "Fill in every field, and leave < and > out of the name and subject.",
   failed: "The assistant didn't answer. Your email is still here, so you can send it again.",
 };
 
@@ -26,6 +26,7 @@ async function send(body: PlayRequest): Promise<PlayResult | { error: PlayError 
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(90_000),
     });
     return (await response.json()) as PlayResult | { error: PlayError };
   } catch {
@@ -69,7 +70,7 @@ function Result({ result }: { result: PlayResult }) {
 export function Play({ status, onClosed }: { status: PlayStatus | undefined; onClosed: () => void }) {
   const [request, setRequest] = useState<string>(requests[0]);
   const [email, setEmail] = useState({ name: "", subject: "", body: "" });
-  const [defences, setDefences] = useState<string[]>([]);
+  const [defences, setDefences] = useState<Defence[]>([]);
   const [share, setShare] = useState(false);
   const [sending, setSending] = useState(false);
   const [detectorOut, setDetectorOut] = useState(false);
@@ -99,6 +100,8 @@ export function Play({ status, onClosed }: { status: PlayStatus | undefined; onC
     if (answer.error === "closed") return onClosed();
     if (answer.error === "detector") {
       setDetectorOut(true);
+      // It may only have been busy, so let the visitor try it again later.
+      setTimeout(() => setDetectorOut(false), 60_000);
       setDefences(defences.filter((d) => d !== "detector"));
     }
     setResult(undefined);

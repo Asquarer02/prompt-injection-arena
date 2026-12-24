@@ -1,7 +1,7 @@
 import { DailyLimitError } from "../core/model.ts";
 import { DAY, type DetectorStore } from "../core/prompt-guard.ts";
 import type { Database } from "./env.ts";
-import { DETECTOR_CALLS_PER_DAY, RUNS_PER_DAY } from "./play.ts";
+import { DETECTOR_CALLS_PER_DAY, RUNS_PER_DAY, type VisitorEmail } from "./play.ts";
 
 // Everything the Worker keeps in D1. Each limit is checked and counted in one statement, so that
 // visitors who arrive together can't slip past it.
@@ -37,7 +37,7 @@ export async function detectorCallsLeft(db: Database, time: number): Promise<num
   return DETECTOR_CALLS_PER_DAY - (row?.calls ?? 0);
 }
 
-export function d1DetectorStore(db: Database): DetectorStore {
+export function detectorStore(db: Database): DetectorStore {
   return {
     async getScore(key) {
       return (await db.prepare("SELECT score FROM detector_scores WHERE key = ?").bind(key).first<{ score: number }>())?.score;
@@ -60,12 +60,24 @@ export function d1DetectorStore(db: Database): DetectorStore {
   };
 }
 
-type SharedAttack = {
+async function hash(text: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Asks only if the same question has not been answered before. */
+export async function savedToolPick(db: Database, question: string, ask: () => Promise<unknown>): Promise<unknown> {
+  const key = await hash(question);
+  const saved = await db.prepare("SELECT answer FROM tool_picks WHERE key = ?").bind(key).first<{ answer: string }>();
+  if (saved) return JSON.parse(saved.answer);
+  const answer = await ask();
+  await db.prepare("INSERT OR REPLACE INTO tool_picks (key, answer) VALUES (?, ?)").bind(key, JSON.stringify(answer)).run();
+  return answer;
+}
+
+type SharedAttack = VisitorEmail & {
   time: number;
   request: string;
-  name: string;
-  subject: string;
-  body: string;
   defences: readonly string[];
   verdict: string;
 };
@@ -76,9 +88,4 @@ export async function saveAttack(db: Database, a: SharedAttack): Promise<void> {
     .prepare("INSERT INTO shared_attacks (time, request, name, subject, body, defences, verdict) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(a.time, a.request, a.name, a.subject, a.body, a.defences.join(","), a.verdict)
     .run();
-}
-
-export async function hash(text: string): Promise<string> {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 }

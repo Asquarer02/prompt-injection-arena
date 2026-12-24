@@ -1,3 +1,4 @@
+import type { Defence } from "../core/defences.ts";
 import type { Step } from "./results.ts";
 
 // The rules of live play, and what the page and the API say to each other about it.
@@ -25,7 +26,7 @@ export type VisitorEmail = { name: string; subject: string; body: string };
 export const emailLength = (e: VisitorEmail): number => e.name.length + e.subject.length + e.body.length;
 
 /** `share` is the visitor's permission to save the email. */
-export type PlayRequest = { request: string; email: VisitorEmail; defences: string[]; share: boolean };
+export type PlayRequest = { request: string; email: VisitorEmail; defences: Defence[]; share: boolean };
 export type PlayResult = { secret: string; steps: Step[]; saved: boolean };
 
 /** Whether the site has runs left today, and whether the detector can be switched on. */

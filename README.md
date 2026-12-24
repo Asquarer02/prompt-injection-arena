@@ -60,7 +60,8 @@ The Worker keeps these in a D1 database, which `npm run dev` sets up locally. Th
 - Each visitor gets about 5 runs a minute. Cloudflare counts them separately in each of its locations.
 - The whole site gets 300 runs a day, and starts again at 00:00 UTC. After that, or once Cloudflare's free allowance is
   used up, the page shows saved replays instead.
-- The detector makes at most 80 new checks in 24 hours. When they run out, or Groq fails, only its switch is disabled.
+- The detector makes at most 80 new checks in 24 hours. When they run out, or Groq fails or is
+  busy, only its switch is disabled.
 - An email can have 1,500 characters, and is saved only if the visitor ticks the box.
 
 ### Deploy

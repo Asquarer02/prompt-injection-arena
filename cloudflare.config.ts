@@ -1,6 +1,6 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
-// Any ID works on this computer. A deploy finds the real database by its name instead.
+// Any ID works on this computer, but "npm run dev" in package.json must use the same one. A deploy finds the real database by its name instead.
 const LOCAL_DATABASE = "00000000-0000-4000-8000-000000000000";
 
 export default defineConfig(({ mode }) => {

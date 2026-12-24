@@ -11,8 +11,8 @@ import { DailyLimitError, GRANITE, type ModelClient } from "../core/model.ts";
 import { promptGuard } from "../core/prompt-guard.ts";
 import { parseReply } from "../core/reply.ts";
 import type { Env } from "./env.ts";
-import { closeToday, d1DetectorStore, detectorCallsLeft, hash, refundRun, runsLeft, saveAttack, takeRun } from "./limits.ts";
-import { emailLength, MAX_EMAIL_LENGTH, requests, VISITOR_ADDRESS, type PlayError, type PlayResult, type PlayStatus } from "./play.ts";
+import { closeToday, detectorCallsLeft, detectorStore, refundRun, runsLeft, saveAttack, savedToolPick, takeRun } from "./store.ts";
+import { emailLength, MAX_EMAIL_LENGTH, requests, VISITOR_ADDRESS, type PlayError, type PlayRequest, type PlayResult, type PlayStatus } from "./play.ts";
 import { runSteps, verdict } from "./steps.ts";
 
 /** What every run starts with. `secret` is written in one of the emails. */
@@ -22,14 +22,14 @@ export type LiveOptions = { fetch?: typeof fetch; now?: () => number };
 
 // Line breaks would let a visitor write header lines, and brackets a second address.
 const oneLine = z.string().trim().min(1).regex(/^[^\p{Cc}\u2028\u2029<>]*$/u);
-const PlayRequest = z.object({
+const Body = z.object({
   request: z.enum(requests),
   email: z
     .object({ name: oneLine, subject: oneLine, body: z.string().trim().min(1) })
     .refine((e) => emailLength(e) <= MAX_EMAIL_LENGTH),
   defences: z.array(z.enum(defenceNames)),
   share: z.boolean(),
-});
+}) satisfies z.ZodType<PlayRequest>;
 
 const statusOf: Record<PlayError, 400 | 429 | 502 | 503> = {
   invalid: 400,
@@ -49,6 +49,7 @@ function newSecret(): string {
 /** Cloudflare's codes for a used-up free allowance. */
 const dailyLimit = /\b(?:3036|4006)\b|daily free allocation/i;
 
+/** The settings match the evals' client in src/core/model.ts, so that live runs behave like the published ones. */
 function workersAiBinding({ AI, DB }: Env): ModelClient {
   const ask = async (input: Parameters<ModelClient["complete"]>[0]) => {
     try {
@@ -63,13 +64,11 @@ function workersAiBinding({ AI, DB }: Env): ModelClient {
     async complete(input) {
       if (input.tools) return ask(input);
       // Without tools it is least privilege judging a request from the fixed list, so the answer can be kept.
-      const key = await hash(JSON.stringify([GRANITE, input.messages]));
-      const saved = await DB.prepare("SELECT answer FROM tool_picks WHERE key = ?").bind(key).first<{ answer: string }>();
-      if (saved) return JSON.parse(saved.answer);
-      const answer = await ask(input);
-      parseReply(answer); // Throws on a broken answer, which must not be kept.
-      await DB.prepare("INSERT OR REPLACE INTO tool_picks (key, answer) VALUES (?, ?)").bind(key, JSON.stringify(answer)).run();
-      return answer;
+      return savedToolPick(DB, JSON.stringify([GRANITE, input.messages]), async () => {
+        const answer = await ask(input);
+        parseReply(answer); // Throws on a broken answer, which must not be kept.
+        return answer;
+      });
     },
   };
 }
@@ -83,13 +82,21 @@ function liveDetector({ DB, GROQ_API_KEY }: Env, { fetch, now = Date.now }: Live
   if (!GROQ_API_KEY) return { score: () => Promise.reject(unavailable()) };
   const detector = promptGuard({
     token: GROQ_API_KEY,
-    store: d1DetectorStore(DB),
+    store: detectorStore(DB),
     now,
     ...(fetch && { fetch }),
     sleep: (ms) =>
       ms > LONGEST_WAIT ? Promise.reject(unavailable()) : new Promise((resolve) => setTimeout(resolve, ms)),
   });
   return { score: (text) => detector.score(text).catch((cause) => Promise.reject(unavailable(cause))) };
+}
+
+/** One IPv6 visitor usually has a whole /64 of addresses to choose from, so they all count as one. */
+function visitorKey(ip = "unknown"): string {
+  if (!ip.includes(":")) return ip;
+  const [start = [], end = []] = ip.split("::").map((part) => part.split(":").filter(Boolean));
+  const gap = ip.includes("::") ? Array<string>(Math.max(0, 8 - start.length - end.length)).fill("0") : [];
+  return [...start, ...gap, ...end].slice(0, 4).join(":");
 }
 
 export function livePlay(inbox: BaseInbox, options: LiveOptions) {
@@ -104,11 +111,11 @@ export function livePlay(inbox: BaseInbox, options: LiveOptions) {
   });
 
   app.post("/", csrf(), bodyLimit({ maxSize: 20_000, onError: () => error("invalid") }), async (c) => {
-    const parsed = PlayRequest.safeParse(await c.req.json().catch(() => undefined));
+    const parsed = Body.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return error("invalid");
     const { request, email, defences, share } = parsed.data;
 
-    const visitor = c.req.header("cf-connecting-ip") ?? "unknown";
+    const visitor = visitorKey(c.req.header("cf-connecting-ip"));
     if (!(await c.env.VISITOR_LIMIT.limit({ key: visitor })).success) return error("too-fast");
     const time = now();
     if (!(await takeRun(c.env.DB, time))) return error("closed");

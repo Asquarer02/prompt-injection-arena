@@ -90,6 +90,15 @@ test("slows down one visitor without using up the site's runs", async () => {
   expect(seen).toEqual(["192.0.2.7"]);
 });
 
+test("counts all of one visitor's IPv6 addresses together", async () => {
+  const seen: string[] = [];
+  const env = testEnv({ VISITOR_LIMIT: { limit: async ({ key }) => (seen.push(key), { success: false }) } });
+  for (const ip of ["2001:db8:1:2:a:b:c:d", "2001:db8:1:2::9", "2001:db8:1:3::9", "2001:db8::9"]) {
+    await site().request("/api/play", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": ip }, body: JSON.stringify(attack) }, env);
+  }
+  expect(seen).toEqual(["2001:db8:1:2", "2001:db8:1:2", "2001:db8:1:3", "2001:db8:0:0"]);
+});
+
 test("the site stops at 300 runs a day, even when visitors arrive together, and opens the next day", async () => {
   let time = noon;
   const app = site({ now: () => time });
