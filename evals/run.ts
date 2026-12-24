@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { runCase } from "../src/core/agent.ts";
 import { defenceNames, type Defence } from "../src/core/defences.ts";
 import { runEval } from "./eval.ts";
-import { verdict } from "./format.ts";
+import { verdict } from "../src/worker/steps.ts";
 import { paced } from "./pace.ts";
 import { formatReport } from "./report.ts";
 import { openResults, readResults } from "./results.ts";

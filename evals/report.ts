@@ -1,4 +1,4 @@
-import { verdict } from "./format.ts";
+import { verdict } from "../src/worker/steps.ts";
 import type { Result, ResultsFile } from "./results.ts";
 import { mcnemar, meanInterval, wilson, type Interval } from "./stats.ts";
 
