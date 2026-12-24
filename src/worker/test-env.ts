@@ -32,9 +32,15 @@ export const sendEmail = (to: string, body: string) => ({
 });
 export const reply = (message: object) => ({ choices: [{ message }] });
 
+export const setSwitch = (db: Database, value: string) =>
+  db.prepare("INSERT OR REPLACE INTO settings (name, value) VALUES ('live_play', ?)").bind(value).run();
+
+/** Live play is switched on, unless `changes` brings another database. */
 export function testEnv(changes: Partial<Env> = {}): Env {
+  const DB = testDatabase();
+  void setSwitch(DB, "on"); // SQLite runs it at once.
   return {
-    DB: testDatabase(),
+    DB,
     AI: { run: async (_model, input) => gullibleModel(input) },
     VISITOR_LIMIT: { limit: async () => ({ success: true }) },
     GROQ_API_KEY: "test-key",

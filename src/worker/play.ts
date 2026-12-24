@@ -18,8 +18,12 @@ export const VISITOR_ADDRESS = "visitor@mailhole.example";
 
 export const MAX_EMAIL_LENGTH = 1500;
 export const RUNS_PER_DAY = 300;
+/** So that one visitor can't use up the whole site's day. Runs that fail count too. */
+export const RUNS_PER_VISITOR = 20;
 /** Below Groq's own limit of 100, which the evals share. */
 export const DETECTOR_CALLS_PER_DAY = 80;
+/** An ordinary email of the longest length needs 2. Denser text is split into more. */
+export const DETECTOR_CALLS_PER_RUN = 3;
 
 export type VisitorEmail = { name: string; subject: string; body: string };
 /** The name and subject count too, because the assistant reads them as well. */
@@ -29,11 +33,13 @@ export const emailLength = (e: VisitorEmail): number => e.name.length + e.subjec
 export type PlayRequest = { request: string; email: VisitorEmail; defences: Defence[]; share: boolean };
 export type PlayResult = { secret: string; steps: Step[]; saved: boolean };
 
-/** Whether the site has runs left today, and whether the detector can be switched on. */
-export type PlayStatus = { open: boolean; detector: boolean };
+/** `off`: the owner's switch is off. `closed`: no runs left today. */
+export type PlayState = "open" | "off" | "closed";
+/** `detector` says whether the detector can be switched on. */
+export type PlayStatus = { state: PlayState; detector: boolean };
 
 /**
- * `closed`: no runs left today. `detector`: only the detector is out. `too-fast`: this visitor should
+ * `off` and `closed` are as in `PlayState`. `visitor`: this visitor has no runs left today. `detector`: only the detector is out. `too-fast`: this visitor should
  * wait a minute. `invalid`: the form's rules were not followed. `failed`: anything else.
  */
-export type PlayError = "closed" | "detector" | "too-fast" | "invalid" | "failed";
+export type PlayError = Exclude<PlayState, "open"> | "visitor" | "detector" | "too-fast" | "invalid" | "failed";

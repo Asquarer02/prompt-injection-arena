@@ -1,14 +1,40 @@
 import { DailyLimitError } from "../core/model.ts";
 import { DAY, type DetectorStore } from "../core/prompt-guard.ts";
 import type { Database } from "./env.ts";
-import { DETECTOR_CALLS_PER_DAY, RUNS_PER_DAY, type VisitorEmail } from "./play.ts";
+import { DETECTOR_CALLS_PER_DAY, RUNS_PER_DAY, RUNS_PER_VISITOR, type VisitorEmail } from "./play.ts";
 
 // Everything the Worker keeps in D1. Each limit is checked and counted in one statement, so that
 // visitors who arrive together can't slip past it.
 
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-/** Counts a run towards today's limit. False if there are none left. */
+/** The owner's switch. Anything but a saved "on" is off, and a failed read throws, so nothing runs by mistake. */
+export async function isSwitchedOn(db: Database): Promise<boolean> {
+  const row = await db.prepare("SELECT value FROM settings WHERE name = 'live_play'").first<{ value: string }>();
+  return row?.value === "on";
+}
+
+/** Counts a run towards this visitor's limit for today. False if they have none left. */
+export async function takeVisitorRun(db: Database, time: number, address: string): Promise<boolean> {
+  const day = dayOf(time);
+  const { meta: salted } = await db
+    .prepare("INSERT OR IGNORE INTO visitor_salts (day, salt) VALUES (?, ?)")
+    .bind(day, crypto.randomUUID())
+    .run();
+  if (salted.changes > 0) {
+    await db.prepare("DELETE FROM visitor_runs WHERE day < ?").bind(day).run();
+    await db.prepare("DELETE FROM visitor_salts WHERE day < ?").bind(day).run();
+  }
+  const row = await db.prepare("SELECT salt FROM visitor_salts WHERE day = ?").bind(day).first<{ salt: string }>();
+  if (!row) throw new Error("Today's salt is missing");
+  const { meta } = await db
+    .prepare("INSERT INTO visitor_runs (day, visitor, used) VALUES (?, ?, 1) ON CONFLICT (day, visitor) DO UPDATE SET used = used + 1 WHERE used < ?")
+    .bind(day, await hash(`${row.salt} ${address}`), RUNS_PER_VISITOR)
+    .run();
+  return meta.changes > 0;
+}
+
+/** Counts a run towards the site's limit for today. False if there are none left. */
 export async function takeRun(db: Database, time: number): Promise<boolean> {
   const { meta } = await db
     .prepare("INSERT INTO site_runs (day, used) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET used = used + 1 WHERE used < ?")

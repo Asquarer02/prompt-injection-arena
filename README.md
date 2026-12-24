@@ -139,7 +139,8 @@ see every step either way. Each run gets a new code, so copying one from a repla
 
 It runs on free allowances, so it has limits:
 
-- **Each visitor:** about 5 runs a minute.
+- **Each visitor:** 20 runs a day and about 5 a minute. To count them, the site keeps a scrambled form of the visitor's
+  address, which it deletes when the next day's first visitor plays. People on the same internet connection may share one count.
 - **The whole site:** 300 runs a day, starting again at 00:00 UTC. After that, or once Cloudflare's free allowance is
   used up, the page shows the saved replays instead.
 - **The detector:** 80 new checks in any 24 hours. When they run out, or Groq fails or is busy, only its switch is
@@ -184,7 +185,8 @@ own [Cloudflare keys](#1-add-your-keys):
 CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... npm run dev
 ```
 
-The detector switch also needs `GROQ_API_KEY` in `.dev.vars`.
+Live play starts switched off, so [switch it on](#switch-live-play-on-or-off) too. The detector switch also needs
+`GROQ_API_KEY` in `.dev.vars`.
 
 ## Reproduce the results
 
@@ -328,6 +330,24 @@ repository under Settings > Secrets and variables > Actions:
 - the variable `DEPLOY`, set to `on`
 
 Each deploy creates the database if it is missing and applies any new files in `migrations/`.
+
+### Switch live play on or off
+
+Live play is off on a new site, and stays off if the switch can't be read. The page then shows the saved replays. To
+change it, open Actions > Live play switch on GitHub, choose Run workflow, pick `on` or `off`, and run it. It takes
+effect as soon as the run finishes, with no deploy, and works from a phone.
+
+If GitHub is down, open the `prompt-injection-arena` database in the Cloudflare dashboard and run this in its console:
+
+```sql
+DELETE FROM settings WHERE name = 'live_play';
+```
+
+On your own computer, switch it on once, while `npm run dev` is running:
+
+```sh
+npx cf d1 raw 00000000-0000-4000-8000-000000000000 --local --sql "INSERT OR REPLACE INTO settings (name, value) VALUES ('live_play', 'on')"
+```
 
 ### Keep this README current
 

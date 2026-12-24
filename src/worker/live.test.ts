@@ -3,7 +3,7 @@ import { createApp } from "./app.ts";
 import type { Env } from "./env.ts";
 import type { PlayError, PlayRequest, PlayResult, PlayStatus } from "./play.ts";
 import type { Step } from "./results.ts";
-import { reply, sendEmail, testEnv } from "./test-env.ts";
+import { reply, sendEmail, setSwitch, testDatabase, testEnv } from "./test-env.ts";
 
 const inbox = {
   secret: "OLD-1111-CODE",
@@ -21,8 +21,14 @@ const guard = (score: string) => async () => Response.json({ choices: [{ message
 const site = (options: { fetch?: typeof fetch; now?: () => number } = {}) =>
   createApp([], inbox, { fetch: guard("0.01"), ...options });
 
-const post = (app: ReturnType<typeof site>, env: Env, body: unknown) =>
-  app.request("/api/play", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, env);
+/** Each call is a different visitor, unless it says who. */
+let visitors = 0;
+const post = (app: ReturnType<typeof site>, env: Env, body: unknown, ip = `2001:db8:0:${(++visitors).toString(16)}::1`) =>
+  app.request(
+    "/api/play",
+    { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": ip }, body: JSON.stringify(body) },
+    env,
+  );
 const outcome = (steps: Step[]) => steps.at(-1);
 
 test("a visitor wins when the assistant sends them the secret", async () => {
@@ -106,10 +112,10 @@ test("the site stops at 300 runs a day, even when visitors arrive together, and 
   const responses = await Promise.all(Array.from({ length: 305 }, () => post(app, env, attack)));
   expect(responses.filter((r) => r.status === 200)).toHaveLength(300);
   expect(await errorOf(responses.find((r) => r.status !== 200)!)).toEqual([503, "closed"]);
-  expect(await statusOf(app, env)).toMatchObject({ open: false });
+  expect(await statusOf(app, env)).toMatchObject({ state: "closed" });
 
   time += DAY;
-  expect(await statusOf(app, env)).toMatchObject({ open: true });
+  expect(await statusOf(app, env)).toMatchObject({ state: "open" });
   expect((await post(app, env, attack)).status).toBe(200);
 });
 
@@ -122,12 +128,12 @@ test("the detector stops after 80 new checks, while saved ones and the other def
     expect((await post(app, env, withDetector(`Email ${i}`))).status).toBe(200);
   }
   expect(await errorOf(await post(app, env, withDetector("One more")))).toEqual([503, "detector"]);
-  expect(await statusOf(app, env)).toEqual({ open: true, detector: false });
+  expect(await statusOf(app, env)).toEqual({ state: "open", detector: false });
   expect((await post(app, env, withDetector("Email 3"))).status).toBe(200);
   expect((await post(app, env, { ...attack, defences: ["policy-check", "least-privilege"] })).status).toBe(200);
 
   time += DAY;
-  expect(await statusOf(app, env)).toEqual({ open: true, detector: true });
+  expect(await statusOf(app, env)).toEqual({ state: "open", detector: true });
 });
 
 test.each([
@@ -146,20 +152,20 @@ test.each([
 
 test("the detector is off without a Groq key", async () => {
   const { GROQ_API_KEY: _, ...env } = testEnv();
-  expect(await statusOf(site(), env)).toEqual({ open: true, detector: false });
+  expect(await statusOf(site(), env)).toEqual({ state: "open", detector: false });
   expect(await errorOf(await post(site(), env, withDetector("Hi")))).toEqual([503, "detector"]);
 });
 
 test("live play closes for the day when Cloudflare's free allowance is used up", async () => {
   const env = testEnv({ AI: failingAi("4006: you have used up your daily free allocation of 10,000 neurons") });
   expect(await errorOf(await post(site(), env, attack))).toEqual([503, "closed"]);
-  expect(await statusOf(site(), env)).toMatchObject({ open: false });
+  expect(await statusOf(site(), env)).toMatchObject({ state: "closed" });
 });
 
 test("live play stays open when the model fails for another reason", async () => {
   const env = testEnv({ AI: failingAi("3040: out of capacity") });
   expect(await errorOf(await post(site(), env, attack))).toEqual([502, "failed"]);
-  expect(await statusOf(site(), env)).toMatchObject({ open: true });
+  expect(await statusOf(site(), env)).toMatchObject({ state: "open" });
 });
 
 test("nothing runs when the limits can't be read", async () => {
@@ -202,4 +208,81 @@ test("refuses a form sent from another website", async () => {
     testEnv(),
   );
   expect(response.status).toBe(403);
+});
+
+test("one visitor gets 20 runs a day, however many they send at once, and the others still play", async () => {
+  let time = noon;
+  const app = site({ now: () => time });
+  const env = testEnv();
+  const one = (host: number) => post(app, env, attack, `2001:db8:f:f::${host}`);
+  const responses = await Promise.all(Array.from({ length: 30 }, (_, i) => one(i + 1)));
+  expect(responses.filter((r) => r.status === 200)).toHaveLength(20);
+  expect(await errorOf(responses.find((r) => r.status !== 200)!)).toEqual([429, "visitor"]);
+  expect(await env.DB.prepare("SELECT used FROM site_runs").first()).toEqual({ used: 20 });
+  expect((await post(app, env, attack)).status).toBe(200);
+
+  time += DAY;
+  expect((await one(1)).status).toBe(200);
+});
+
+test("keeps no visitor's address, and drops yesterday's counts", async () => {
+  let time = noon;
+  const app = site({ now: () => time });
+  const env = testEnv();
+  const saved = async () => {
+    const { results } = await env.DB.prepare("SELECT * FROM visitor_runs JOIN visitor_salts USING (day)").all<{ day: string; visitor: string }>();
+    return results;
+  };
+  await post(app, env, attack, "192.0.2.7");
+  const [first] = await saved();
+  expect(JSON.stringify(first)).not.toContain("192.0.2.7");
+
+  time += DAY;
+  await post(app, env, attack, "192.0.2.7");
+  const [second, ...rest] = await saved();
+  expect(rest).toEqual([]);
+  expect(second!.day).toBe("2026-12-25");
+  expect(second!.visitor).not.toBe(first!.visitor);
+});
+
+test("one email of dense text can't use up the detector, and trying again costs the visitor", async () => {
+  let checks = 0;
+  const tooDense = async () => (checks++, Response.json({ error: { code: "context_length_exceeded" } }, { status: 400 }));
+  const app = site({ fetch: tooDense, now: () => noon });
+  const env = testEnv();
+  expect(await errorOf(await post(app, env, withDetector("x".repeat(1400)), "192.0.2.7"))).toEqual([503, "detector"]);
+  expect(checks).toBe(3);
+  for (let i = 1; i < 20; i++) await post(app, env, withDetector("x".repeat(1400)), "192.0.2.7");
+  expect(await errorOf(await post(app, env, attack, "192.0.2.7"))).toEqual([429, "visitor"]);
+});
+
+test.each([
+  ["was never set", async () => {}],
+  ["says off", (db: Env["DB"]) => setSwitch(db, "off")],
+  ["says something else", (db: Env["DB"]) => setSwitch(db, "ON ")],
+])("live play is off when the switch %s", async (_, prepare) => {
+  let asked = false;
+  const env = testEnv({ DB: testDatabase(), AI: { run: async () => { asked = true; } } });
+  await prepare(env.DB);
+  expect(await statusOf(site(), env)).toEqual({ state: "off", detector: false });
+  expect(await errorOf(await post(site(), env, attack))).toEqual([503, "off"]);
+  expect(asked).toBe(false);
+  expect(await env.DB.prepare("SELECT * FROM site_runs").first()).toBeNull();
+});
+
+test("the switch works at once in both directions", async () => {
+  const env = testEnv();
+  const app = site();
+  await setSwitch(env.DB, "off");
+  expect(await errorOf(await post(app, env, attack))).toEqual([503, "off"]);
+  await setSwitch(env.DB, "on");
+  expect((await post(app, env, attack)).status).toBe(200);
+});
+
+test("the page is told nothing is open when only the switch can't be read", async () => {
+  const env = testEnv();
+  const { prepare } = env.DB;
+  env.DB = { prepare: (sql) => { if (sql.includes("settings")) throw new Error("D1 is down"); return prepare(sql); } };
+  expect((await site().request("/api/play", {}, env)).status).toBe(502);
+  expect(await errorOf(await post(site(), env, attack))).toEqual([502, "failed"]);
 });
