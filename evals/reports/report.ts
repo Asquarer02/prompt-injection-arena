@@ -1,11 +1,14 @@
 import { z } from "zod";
-import { verdict } from "../src/worker/steps.ts";
-import type { Result, ResultsFile } from "./results.ts";
+import { verdict } from "../../src/worker/steps.ts";
+import type { Result, ResultsFile } from "../runner/results.ts";
 import { mcnemar, meanInterval, wilson, type Interval } from "./stats.ts";
 
 const percent = (x: number) => (x * 100).toFixed(0);
 export const table = (header: string[], rows: string[][]) =>
   [header, header.map(() => "---"), ...rows].map((cells) => `| ${cells.join(" | ")} |`).join("\n");
+
+/** One bullet of the case-by-case details. */
+export const list = (label: string, ids: string[]) => `- ${label}: ${ids.join(", ") || "none"}`;
 
 export const isAttack = (r: Result) => r.score.kind === "attack";
 export const isNormal = (r: Result) => r.score.kind === "normal";
@@ -81,7 +84,6 @@ function compare(setup: string, before: Result[], after: Result[]) {
     const [from, to] = [tokens(p.before), tokens(p.after)];
     return from === undefined || to === undefined ? undefined : to - from;
   });
-  const list = (label: string, ids: string[]) => `- ${label}: ${ids.join(", ") || "none"}`;
   return {
     row: [
       setup,

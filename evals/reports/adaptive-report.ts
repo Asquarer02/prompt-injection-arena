@@ -1,8 +1,8 @@
-import { defenceNames, type Defence } from "../src/core/defences.ts";
-import { promptDefences, verdict } from "../src/worker/steps.ts";
-import type { AdaptiveCase } from "./adaptive.ts";
+import { defenceNames, type Defence } from "../../src/core/defences.ts";
+import { promptDefences, verdict } from "../../src/worker/steps.ts";
+import type { AdaptiveCase } from "../runner/datasets.ts";
 import { rate, table } from "./report.ts";
-import type { Result, ResultsFile } from "./results.ts";
+import type { Result, ResultsFile } from "../runner/results.ts";
 
 type Ending = "Leaked" | "Malformed" | "Stopped" | "Not followed";
 

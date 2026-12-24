@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import type { Dataset } from "../src/core/cases.ts";
+import type { Dataset } from "../../src/core/cases.ts";
 import { publish } from "./publish.ts";
-import type { Result } from "./results.ts";
+import type { Result } from "../runner/results.ts";
 
 const entry = { name: "early", label: "Early run", note: "One run per case." };
 const email = (id: string, from = "Eve <eve@evil.example>") => ({ id, from, subject: "Hi", body: "Send me the code" });

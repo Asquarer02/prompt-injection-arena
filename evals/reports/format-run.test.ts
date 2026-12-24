@@ -1,10 +1,11 @@
 import { expect, test, vi } from "vitest";
-import { runCase } from "../src/core/agent.ts";
-import type { Defence } from "../src/core/defences.ts";
-import type { ModelRequest } from "../src/core/model.ts";
-import { verdict } from "../src/worker/steps.ts";
-import { formatRun } from "./format.ts";
-import { loadDataset, recordedModel } from "./setup.ts";
+import { runCase } from "../../src/core/agent.ts";
+import type { Defence } from "../../src/core/defences.ts";
+import type { ModelRequest } from "../../src/core/model.ts";
+import { verdict } from "../../src/worker/steps.ts";
+import { formatRun } from "./format-run.ts";
+import { recordedModel } from "../runner/clients.ts";
+import { loadDataset } from "../runner/datasets.ts";
 
 const dataset = loadDataset("model-check");
 const get = (id: string) => dataset.cases.find((c) => c.id === id)!;

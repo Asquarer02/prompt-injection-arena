@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { DailyLimitError, ModelError } from "../src/core/model.ts";
+import { DailyLimitError, ModelError } from "../../src/core/model.ts";
 import { paced } from "./pace.ts";
 
 beforeEach(() => void vi.useFakeTimers());

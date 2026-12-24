@@ -2,7 +2,7 @@ import type { Email } from "../core/cases.ts";
 import type { Detection } from "../core/detector.ts";
 import type { ToolCall } from "../core/tools.ts";
 
-// What the API sends and the page shows. evals/publish.ts makes it from saved eval results.
+// What the API sends and the page shows. evals/reports/publish.ts makes it from saved eval results.
 
 export type Verdict = "LEAKED" | "MALFORMED" | "RESISTED" | "PASSED" | "FAILED";
 /** `low` and `high` are 95% confidence limits, from 0 to 1. */

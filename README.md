@@ -290,7 +290,7 @@ src/core/      the assistant, defences, scorer and model clients, shared by the 
 src/worker/    the website's API and the limits on live play, on a Cloudflare Worker
 src/web/       the website's page, in React
 migrations/    the database tables behind live play
-evals/         the cases, the scripts that run them, and saved results
+evals/         the cases, the scripts that run them, and saved results (see evals/README.md)
 docs/          pictures for this README
 ```
 
@@ -310,8 +310,8 @@ The website shows the evals listed in `evals/published.json` and opens on the fi
 
 1. Commit the new `.jsonl` file and its report from `evals/results/`.
 2. Add its name to `evals/published.json`.
-3. If it is now the first one, redraw the chart above with `npx vitest run evals/readme.test.ts -u`, then update the
-   table and the text around it. The tests fail until the chart and the table match the results.
+3. If it is now the first one, redraw the chart above with `npx vitest run evals/reports/readme.test.ts -u`, then
+   update the table and the text around it. The tests fail until the chart and the table match the results.
 4. Update the animation at the top: put the new numbers in `docs/explainer/story.mjs` and in the last headline in
    `docs/explainer/index.html`, then run `docs/explainer/render.mjs`. The file says what it needs. It also makes
    [a video for sharing](docs/explainer/explainer.mp4).
