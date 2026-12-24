@@ -3,24 +3,53 @@
 <head>
 <meta charset="utf-8">
 <title>Prompt Injection Arena, explained</title>
-<link rel="stylesheet" href="style.css">
 <style>
+/* Same colours, type and envelope print as the site. The canvas is 1200 x 675. A README shows it at
+   about 840 px wide, so nothing here is set smaller than 22px. */
+@font-face {
+  font-family: Archivo; font-weight: 100 900; font-stretch: 62% 125%;
+  src: url(../../node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2);
+}
+:root {
+  --page: #e8ecf5; --sheet: #fff; --ink: #16203a; --soft: #55607a; --line: #cbd3e3;
+  --brand: #24408e; --attack: #d9421e; --code: #ffe08a; --tint: url(../../public/tint.svg);
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--page); }
+#film { position: relative; width: 1200px; height: 675px; overflow: hidden; background: var(--page); color: var(--ink); font: 500 22px/28px Archivo; }
+#film > *, .abs { position: absolute; }
+#film .full { inset: 0; }
+h1 { left: 60px; top: 42px; font-size: 50px; line-height: 60px; font-weight: 780; font-stretch: 118%; letter-spacing: -0.015em; white-space: nowrap; }
+.caption { left: 60px; width: 1080px; top: 594px; font-size: 26px; line-height: 34px; color: var(--soft); }
+.caption b { color: var(--brand); }
+.soft { color: var(--soft); }
+b { font-weight: 680; }
+.sheet { background: var(--sheet); border-radius: 4px; }
+.title { font-size: 24px; font-weight: 720; }
+.chip { background: var(--code); font-weight: 700; padding: 2px 8px; border-radius: 3px; white-space: nowrap; display: inline-block; }
+
 #inbox { left: 60px; top: 138px; width: 392px; height: 424px; overflow: hidden; }
+#inbox .title { left: 20px; top: 14px; }
+.mail { left: 0; width: 100%; padding: 10px 20px; border-top: 2px solid var(--line); }
 #trick { top: 54px; height: 186px; padding-top: 18px; border-top-color: var(--attack); background: #fdeee9; }
 #trick b { color: #b93110; }
 
 #ask { left: 488px; top: 138px; width: 268px; height: 76px; padding: 9px 18px; white-space: nowrap; }
 #ask::after { content: ""; position: absolute; left: 122px; top: 100%; border: 12px solid transparent; border-top-color: var(--sheet); border-bottom: 0; }
 #bot { left: 534px; top: 232px; width: 176px; height: 150px; border-radius: 34px; background: var(--brand); }
+.eye { top: 24px; width: 42px; height: 52px; border-radius: 21px; background: #fff; }
+.pupil { left: 11px; top: 16px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); }
 #botname { left: 496px; width: 252px; top: 390px; text-align: center; }
 
 #attacker { left: 800px; top: 200px; width: 340px; height: 220px; padding: 16px 22px; border-top: 6px solid var(--attack); }
 #nothing, #got { left: 22px; top: 112px; }
 #got .leaked { display: block; margin-top: 8px; color: #b93110; font-size: 26px; font-weight: 740; }
 
+.env { width: 104px; height: 72px; left: -52px; top: -36px; }
 #wall { left: 764px; width: 24px; background: var(--tint); border-radius: 3px; }
 #why { left: 480px; top: 442px; width: 660px; height: 88px; background: var(--brand); color: #fff; border-radius: 4px; padding: 15px 22px; line-height: 29px; }
 
+.tag { position: absolute; right: 16px; top: 10px; padding: 0 10px; border-radius: 3px; background: var(--brand); color: #fff; font-weight: 620; }
 #trick .tag { top: 18px; }
 #scan { left: 60px; width: 392px; height: 8px; background: var(--brand); }
 .aid { left: 476px; top: 428px; width: 292px; height: 134px; padding: 21px 14px; white-space: nowrap; }

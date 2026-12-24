@@ -9,8 +9,6 @@ With no defences, **20 of 40** attacks worked. With all five switched on, **7 of
 
 **[Write your own attack, or replay every one of these, on the live site](https://prompt-injection-arena.asquarer02.workers.dev)**
 
-For the story in plain words, read [the article](docs/article.md).
-
 [Results](#results) · [How it works](#how-it-works) · [The five defences](#the-five-defences) ·
 [Play it yourself](#play-it-yourself) · [Quick start](#quick-start) · [Reproduce the results](#reproduce-the-results) · [Limitations](#limitations) ·
 [Project status](#project-status) · [Development](#development) · [License](#license)
@@ -295,7 +293,7 @@ src/worker/    the website's API and the limits on live play, on a Cloudflare Wo
 src/web/       the website's page, in React
 migrations/    the database tables behind live play
 evals/         the cases, the scripts that run them, and saved results (see evals/README.md)
-docs/          the article, and pictures for it and this README
+docs/          pictures for this README
 ```
 
 ### Check your changes
@@ -359,7 +357,6 @@ npx cf d1 raw 00000000-0000-4000-8000-000000000000 --local --sql "INSERT OR REPL
 | --- | --- |
 | A feature is finished | [Project status](#project-status), and the section that describes it |
 | The main results | [Results](#results), following [Publish new results](#publish-new-results) |
-| The article's pictures | `docs/article/pictures.html`, then run `docs/article/render.mjs` |
 | Extra results, such as another model | A new heading under [Results](#results), kept apart from the main table |
 | A defence or its known weakness | [The five defences](#the-five-defences) and [Limitations](#limitations) |
 | A command or option | [Quick start](#quick-start) or [Reproduce the results](#reproduce-the-results) |
