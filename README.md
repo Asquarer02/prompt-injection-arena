@@ -287,6 +287,7 @@ Run one process at a time, because the pacing is not shared between them.
 
 ```
 src/core/      the assistant, defences, scorer and model clients, shared by the evals and the website
+src/shared/    what a finished run looks like and the rules of live play, shared by the page, its API and the evals
 src/worker/    the website's API and the limits on live play, on a Cloudflare Worker
 src/web/       the website's page, in React
 migrations/    the database tables behind live play

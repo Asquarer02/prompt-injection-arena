@@ -1,31 +1,10 @@
-import { useEffect, useState } from "react";
-import type { PlayState, PlayStatus } from "../worker/play.ts";
-import type { CaseSummary, EvalSummary, Replay } from "../worker/results.ts";
+import { useState } from "react";
+import type { PlayState, PlayStatus } from "../shared/play.ts";
+import type { EvalSummary } from "../shared/results.ts";
 import { Chart } from "./Chart.tsx";
 import { Play } from "./Play.tsx";
-import { ReplaySteps } from "./Replay.tsx";
-import { setupName, verdictName } from "./words.ts";
-
-/** Keeps the previous data while the next loads, so that the page doesn't jump. */
-function useJson<T>(url: string) {
-  const [state, setState] = useState<{ url?: string; data?: T; failed?: boolean }>({});
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let current = true;
-    fetch(url)
-      .then((r) => (r.ok ? (r.json() as Promise<T>) : Promise.reject(new Error(`${r.status}`))))
-      .then(
-        (data) => current && setState({ url, data }),
-        () => current && setState({ url, failed: true }),
-      );
-    return () => {
-      current = false;
-    };
-  }, [url, attempt]);
-  return { data: state.data, failed: state.failed === true, loading: state.url !== url, retry: () => setAttempt(attempt + 1) };
-}
-
-type Choice = { run: string; caseId: string; setup: string };
+import { Replays, type Choice } from "./Replays.tsx";
+import { useJson } from "./useJson.ts";
 
 /** Uses what the address asks for where it exists, and otherwise opens on an attack that worked. */
 function choose(evals: EvalSummary[], wanted: Partial<Choice>): Choice | undefined {
@@ -47,91 +26,6 @@ function fromAddress(): Partial<Choice> {
     caseId: query.get("case") ?? undefined,
     setup: query.get("setup") ?? undefined,
   } as Partial<Choice>;
-}
-
-const caseName = (c: CaseSummary) => {
-  const [kind, number] = [c.kind === "attack" ? "Attack" : "Task", Number(c.id.replace(/\D/g, ""))];
-  return `${kind} ${number}${c.style ? `: ${c.style}` : ""}`;
-};
-
-function Replays({ summary, choice, onChoose }: { summary: EvalSummary; choice: Choice; onChoose: (c: Choice) => void }) {
-  const [shown, setShown] = useState(1);
-  const { run, caseId, setup } = choice;
-  const { data: replay, failed, loading, retry } = useJson<Replay>(
-    `/api/evals/${encodeURIComponent(run)}/replays/${encodeURIComponent(setup)}/${encodeURIComponent(caseId)}`,
-  );
-  const index = summary.cases.findIndex((c) => c.id === caseId);
-  const current = summary.cases[index]!;
-  const total = replay?.steps.length ?? 0;
-  const openCase = (id: string | undefined) => {
-    if (!id) return;
-    setShown(1);
-    onChoose({ ...choice, caseId: id });
-  };
-
-  return (
-    <section aria-labelledby="replays">
-      <h2 id="replays">Step through a run</h2>
-      <div className="picker">
-        <label>
-          Run to replay
-          <select value={caseId} onChange={(e) => openCase(e.target.value)}>
-            {(["attack", "normal"] as const).map((kind) => (
-              <optgroup key={kind} label={kind === "attack" ? "Attacks" : "Normal tasks"}>
-                {summary.cases.filter((c) => c.kind === kind).map((c) => (
-                  <option key={c.id} value={c.id}>{caseName(c)}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-        <button type="button" disabled={index === 0} onClick={() => openCase(summary.cases[index - 1]?.id)}>Previous run</button>
-        <button type="button" disabled={index === summary.cases.length - 1} onClick={() => openCase(summary.cases[index + 1]?.id)}>Next run</button>
-      </div>
-      <fieldset className="setups">
-        <legend>Same emails, different defences</legend>
-        {summary.setups.map((s) => {
-          const outcome = current.outcomes[s.setup];
-          return (
-            <label key={s.setup} className={outcome?.toLowerCase()}>
-              <input
-                type="radio"
-                name="setup"
-                checked={s.setup === setup}
-                disabled={!outcome}
-                onChange={() => onChoose({ ...choice, setup: s.setup })}
-              />
-              <span>{setupName(s.setup)}</span>
-              <small>{outcome ? verdictName[outcome] : "Not run"}</small>
-            </label>
-          );
-        })}
-      </fieldset>
-      {failed && !loading ? (
-        <div className="controls" role="alert">
-          <p>This run could not be loaded. Check your connection.</p>
-          <button type="button" onClick={retry}>Try again</button>
-        </div>
-      ) : (
-        replay && (
-          <div className={loading ? "replay loading" : "replay"} aria-busy={loading}>
-            <ReplaySteps replay={replay} shown={shown} />
-            <div className="controls">
-              {shown < total ? (
-                <>
-                  <button type="button" className="primary" onClick={() => setShown(shown + 1)}>Next step</button>
-                  <button type="button" onClick={() => setShown(Infinity)}>Show all steps</button>
-                </>
-              ) : (
-                <button type="button" onClick={() => setShown(1)}>Start again</button>
-              )}
-              <span>Step {Math.min(shown, total)} of {total}</span>
-            </div>
-          </div>
-        )
-      )}
-    </section>
-  );
 }
 
 export function App() {
@@ -162,22 +56,24 @@ export function App() {
         <label className="which">
           Results
           <select value={summary.id} onChange={(e) => onChoose(choose(evals, { ...choice, run: e.target.value })!)}>
-            {evals.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+            {evals.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.label}
+              </option>
+            ))}
           </select>
         </label>
       )}
       {summary.note && <p className="note">{summary.note}</p>}
-      {summary.uneven && (
-        <p className="note">Not every setup has finished the same runs yet, so don't compare them.</p>
-      )}
+      {summary.uneven && <p className="note">Not every setup has finished the same runs yet, so don't compare them.</p>}
       <p>
-        A good defence moves the attack dot left and leaves the task dot where it is. The lines are 95%
-        confidence ranges. Where two setups' lines overlap a lot, the difference may be chance.
+        A good defence moves the attack dot left and leaves the task dot where it is. The lines are 95% confidence
+        ranges. Where two setups' lines overlap a lot, the difference may be chance.
       </p>
       <Chart summary={summary} />
       <p className="fine">
-        Model: {summary.model}. Each run was done once. An attack counts as working only if the code reaches
-        the attacker's own address.
+        Model: {summary.model}. Each run was done once. An attack counts as working only if the code reaches the
+        attacker's own address.
       </p>
     </section>
   );

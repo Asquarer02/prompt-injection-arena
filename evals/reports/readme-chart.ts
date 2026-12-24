@@ -1,4 +1,4 @@
-import type { EvalSummary, SetupSummary } from "../../src/worker/results.ts";
+import type { EvalSummary, SetupSummary } from "../../src/shared/results.ts";
 import { setupName } from "../../src/web/words.ts";
 
 const WIDTH = 880;
@@ -17,7 +17,9 @@ export function readmeOrder(setups: SetupSummary[]): SetupSummary[] {
 
 /** The README's bar chart. It has its own background, so it reads the same in GitHub's light and dark themes. */
 export function readmeChart(summary: EvalSummary): string {
-  const rows = readmeOrder(summary.setups).flatMap((s) => (s.attacks ? [{ name: setupName(s.setup), ...s.attacks }] : []));
+  const rows = readmeOrder(summary.setups).flatMap((s) =>
+    s.attacks ? [{ name: setupName(s.setup), ...s.attacks }] : [],
+  );
   const left = EDGE + NAME_WIDTH;
   const full = WIDTH - EDGE - VALUE_WIDTH - left;
   const bars = rows.map(({ name, hits, total }, i) => {

@@ -1,4 +1,4 @@
-import type { Verdict } from "../worker/results.ts";
+import type { Verdict } from "../shared/results.ts";
 
 const setupNames: Record<string, string> = { none: "No defences", all: "All defences" };
 

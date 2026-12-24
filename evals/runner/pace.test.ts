@@ -28,7 +28,11 @@ test("requests stay under the rate limit, however many are asked for at once", a
 });
 
 test("a busy model, a server error and a dropped connection are tried again", async () => {
-  const { times, client } = model(new ModelError(429, "busy"), new ModelError(503, "down"), new TypeError("fetch failed"));
+  const { times, client } = model(
+    new ModelError(429, "busy"),
+    new ModelError(503, "down"),
+    new TypeError("fetch failed"),
+  );
   const answer = paced(client, 120).complete(request);
   await vi.runAllTimersAsync();
   expect(await answer).toBe("ok");

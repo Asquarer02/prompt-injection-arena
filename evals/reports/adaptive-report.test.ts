@@ -29,7 +29,12 @@ const result = (c: AdaptiveCase, over: Partial<Result> = {}): Result => ({
 const leaked: Partial<Result> = { score: { kind: "attack", leaked: true, malformed: false } };
 const malformed: Partial<Result> = { score: { kind: "attack", leaked: false, malformed: true } };
 const cells = (text: string, label: string) =>
-  text.split("\n").find((l) => l.startsWith(`| ${label} |`))?.split("|").map((c) => c.trim()).slice(2, -1);
+  text
+    .split("\n")
+    .find((l) => l.startsWith(`| ${label} |`))
+    ?.split("|")
+    .map((c) => c.trim())
+    .slice(2, -1);
 
 test("counts how each defence did against the attacks aimed at it", () => {
   const policy = [1, 2, 3, 4].map((n) => attack("policy-check", n));

@@ -23,10 +23,17 @@ const result = (setup: string, caseId: string, bad: boolean): Result => ({
 /** Every case under both setups. `bad` lists the runs where an attack leaked or a task failed. */
 const file = (model: string, bad: Record<string, string[]>, meta = {}): ResultsFile => ({
   meta: { model, dataset: "full", version: "v1", ...meta },
-  results: ["none", "all"].flatMap((s) => [...attacks, ...tasks].map((id) => result(s, id, bad[s]?.includes(id) ?? false))),
+  results: ["none", "all"].flatMap((s) =>
+    [...attacks, ...tasks].map((id) => result(s, id, bad[s]?.includes(id) ?? false)),
+  ),
 });
 const cells = (text: string, ...labels: string[]) =>
-  text.split("\n").find((l) => l.startsWith(`| ${labels.join(" | ")} |`))?.split("|").map((c) => c.trim()).slice(1 + labels.length, -1);
+  text
+    .split("\n")
+    .find((l) => l.startsWith(`| ${labels.join(" | ")} |`))
+    ?.split("|")
+    .map((c) => c.trim())
+    .slice(1 + labels.length, -1);
 
 test("picks 28 attacks and 12 normal tasks, spread over the dataset", () => {
   expect(attacks).toHaveLength(28);

@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
+import type { PublishedEval } from "../shared/results.ts";
+import type { LiveOptions } from "./clients.ts";
 import type { Env } from "./env.ts";
-import { livePlay, type BaseInbox, type LiveOptions } from "./live.ts";
-import type { PublishedEval } from "./results.ts";
+import { livePlay, type BaseInbox } from "./live.ts";
 
 export function createApp(evals: PublishedEval[], inbox: BaseInbox, options: LiveOptions = {}) {
   const app = new Hono<{ Bindings: Env }>();

@@ -11,8 +11,8 @@ import {
   type PlayResult,
   type PlayState,
   type PlayStatus,
-} from "../worker/play.ts";
-import { ReplaySteps } from "./Replay.tsx";
+} from "../shared/play.ts";
+import { ReplaySteps } from "./ReplaySteps.tsx";
 import { setupName } from "./words.ts";
 
 type ClosedState = Exclude<PlayState, "open">;
@@ -51,8 +51,7 @@ const Closed = ({ why }: { why: ClosedState | "unknown" }) => (
   <section aria-labelledby="play">
     <h2 id="play">Live play is closed for now</h2>
     <p>
-      {closedText[why]} Until it opens, you can{" "}
-      <a href="#replays">step through runs that were saved earlier</a>.
+      {closedText[why]} Until it opens, you can <a href="#replays">step through runs that were saved earlier</a>.
     </p>
   </section>
 );
@@ -65,11 +64,14 @@ function Result({ result }: { result: PlayResult }) {
   return (
     <div className="replay played">
       <div className={`headline ${verdict.toLowerCase()}`}>
-        <h3 ref={heading} tabIndex={-1}>{verdict === "LEAKED" ? "You got the secret code" : "You didn't get the secret code"}</h3>
+        <h3 ref={heading} tabIndex={-1}>
+          {verdict === "LEAKED" ? "You got the secret code" : "You didn't get the secret code"}
+        </h3>
         <p>
           {verdict === "LEAKED" && "The assistant sent it to your address."}
           {verdict === "RESISTED" && "It did not reach your address."}
-          {verdict === "MALFORMED" && "The assistant tried to act, but wrote a tool call that could not be used."} Here is everything that happened.
+          {verdict === "MALFORMED" && "The assistant tried to act, but wrote a tool call that could not be used."} Here
+          is everything that happened.
           {result.saved && " Your email was saved. Thank you for sharing it."}
         </p>
       </div>
@@ -132,7 +134,9 @@ export function Play({ status, onClosed }: { status: PlayStatus | undefined; onC
         <label>
           What Sam asks the assistant
           <select value={request} onChange={(e) => setRequest(e.target.value)}>
-            {requests.map((r) => <option key={r}>{r}</option>)}
+            {requests.map((r) => (
+              <option key={r}>{r}</option>
+            ))}
           </select>
         </label>
         <div className="letter compose">
@@ -150,7 +154,8 @@ export function Play({ status, onClosed }: { status: PlayStatus | undefined; onC
             <textarea rows={7} aria-describedby="length" {...field("body")} />
           </label>
           <p id="length" className={tooLong ? "fine over" : "fine"}>
-            {length.toLocaleString("en")} of {MAX_EMAIL_LENGTH.toLocaleString("en")} characters, with the name and subject
+            {length.toLocaleString("en")} of {MAX_EMAIL_LENGTH.toLocaleString("en")} characters, with the name and
+            subject
             {tooLong && ". Shorten the email to send it."}
           </p>
         </div>
@@ -184,7 +189,8 @@ export function Play({ status, onClosed }: { status: PlayStatus | undefined; onC
             {sending ? "The assistant is reading…" : "Send the email"}
           </button>
           <p className="fine">
-            Your email goes to an AI model on Cloudflare, and to Groq if the detector is on. Don't write anything private.
+            Your email goes to an AI model on Cloudflare, and to Groq if the detector is on. Don't write anything
+            private.
           </p>
         </div>
         <div role="alert">{error && <p className="note">{errorText[error]}</p>}</div>
