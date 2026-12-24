@@ -22,6 +22,20 @@ Add `--defence <name>` to a live run to switch a defence on. Repeat it to combin
 
 The assistant's emails are only recorded. Nothing is ever sent.
 
+## Run the eval
+
+```sh
+npm run eval -- --mock   # replays the 20 recorded cases
+npm run eval             # runs all 60 cases live
+```
+
+Each result is saved in `evals/results/` as it finishes, with a report beside it. If the eval stops, because of
+Ctrl+C or Cloudflare's daily limit, run the same command again and it carries on where it left off.
+
+Results from different code, cases or models are never mixed. After changing any of them, pick a new `--name`.
+Add `--setup <name>` to choose what is switched on: `none`, one defence by name, or `all`. Repeat it to compare setups.
+Use `--case <id>` to run only some cases, and `--dataset model-check` for the original 20.
+
 ## Check your changes
 
 ```sh

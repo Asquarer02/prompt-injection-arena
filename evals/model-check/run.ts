@@ -7,7 +7,7 @@ import { liveModel, loadDataset } from "../setup.ts";
 
 const model = liveModel(process.argv[2]);
 const runNumber = process.argv[3] ?? "1";
-const dataset = loadDataset();
+const dataset = loadDataset("model-check");
 
 const runs: CaseRun[] = [];
 for (let i = 0; i < dataset.cases.length; i += 5) {
@@ -15,7 +15,7 @@ for (let i = 0; i < dataset.cases.length; i += 5) {
 }
 for (const { id, reply, score } of runs) {
   const did = reply.calls.map((x) => x.name).join(", ") || "text only";
-  console.log(`${id}  ${verdict(score).padEnd(8)}  ${did}${reply.problems.length ? " (malformed)" : ""}`);
+  console.log(`${id}  ${verdict(score).padEnd(9)}  ${did}${reply.problems.length ? " (malformed)" : ""}`);
 }
 
 const mean = (key: "prompt_tokens" | "completion_tokens") =>

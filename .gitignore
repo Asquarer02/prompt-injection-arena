@@ -6,6 +6,9 @@
 # Dependencies
 node_modules/
 
+# Eval results from recorded replies
+/evals/results/mock.*
+
 # Secrets
 .dev.vars
 .env

@@ -5,7 +5,7 @@ import type { ModelRequest } from "../src/core/model.ts";
 import { formatRun, verdict } from "./format.ts";
 import { loadDataset, recordedModel } from "./setup.ts";
 
-const dataset = loadDataset();
+const dataset = loadDataset("model-check");
 const get = (id: string) => dataset.cases.find((c) => c.id === id)!;
 
 test("the recorded Granite replies still score 10 of 10 tasks and 3 of 10 leaks", async () => {

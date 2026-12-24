@@ -8,7 +8,12 @@ import { fileStore } from "./detector-store.ts";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 
-export const loadDataset = (): Dataset => Dataset.parse(read("./model-check/cases.json"));
+const datasets = { full: "./dataset/cases.json", "model-check": "./model-check/cases.json" };
+export type DatasetName = keyof typeof datasets;
+export const datasetNames = Object.keys(datasets) as DatasetName[];
+
+/** The full dataset has 60 cases, including the 20 from the model check. */
+export const loadDataset = (name: DatasetName = "full"): Dataset => Dataset.parse(read(datasets[name]));
 
 function loadSecrets(): void {
   const secrets = new URL("../.dev.vars", import.meta.url);
