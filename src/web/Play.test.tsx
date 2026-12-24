@@ -10,13 +10,13 @@ const switches = (html: string) =>
   );
 
 test("every defence can be switched on while the detector works", () => {
-  expect(switches(render({ open: true, detector: true }))).toEqual({
+  expect(switches(render({ state: "open", detector: true }))).toEqual({
     "warning-prompt": true, "marked-content": true, detector: true, "least-privilege": true, "policy-check": true,
   });
 });
 
 test("only the detector's switch is disabled when it is out", () => {
-  const html = render({ open: true, detector: false });
+  const html = render({ state: "open", detector: false });
   expect(switches(html)).toEqual({
     "warning-prompt": true, "marked-content": true, detector: false, "least-privilege": true, "policy-check": true,
   });
@@ -24,12 +24,21 @@ test("only the detector's switch is disabled when it is out", () => {
 });
 
 test("saving the email is off until the visitor ticks it", () => {
-  expect(render({ open: true, detector: true })).toMatch(/<input type="checkbox" name="share"(?![^>]*checked)[^>]*>/);
+  expect(render({ state: "open", detector: true })).toMatch(/<input type="checkbox" name="share"(?![^>]*checked)[^>]*>/);
 });
 
 test("points to the replays instead of the form when today's runs are used up", () => {
-  const html = render({ open: false, detector: true });
+  const html = render({ state: "closed", detector: true });
   expect(html).not.toContain("<form");
+  expect(html).toContain("used up");
+  expect(html).toContain('href="#replays"');
+});
+
+test("says so and points to the replays when the owner has switched live play off", () => {
+  const html = render({ state: "off", detector: false });
+  expect(html).not.toContain("<form");
+  expect(html).toContain("switched it off");
+  expect(html).not.toContain("used up");
   expect(html).toContain('href="#replays"');
 });
 

@@ -3,17 +3,24 @@ import { defenceNames, type Defence } from "../core/defences.ts";
 import {
   emailLength,
   MAX_EMAIL_LENGTH,
+  RUNS_PER_VISITOR,
   requests,
   VISITOR_ADDRESS,
   type PlayError,
   type PlayRequest,
   type PlayResult,
+  type PlayState,
   type PlayStatus,
 } from "../worker/play.ts";
 import { ReplaySteps } from "./Replay.tsx";
 import { setupName } from "./words.ts";
 
-const errorText: Record<Exclude<PlayError, "closed">, string> = {
+type ClosedState = Exclude<PlayState, "open">;
+/** These replace the form. The other errors show under it. */
+const isClosed = (error: PlayError): error is ClosedState => error === "off" || error === "closed";
+
+const errorText: Record<Exclude<PlayError, ClosedState>, string> = {
+  visitor: `Your ${RUNS_PER_VISITOR} runs for today are used up. People who share your internet connection share them too. They start again at 00:00 UTC, and the replays below still work.`,
   detector: "The detector can't check emails now, so it has been switched off. Send again to play without it.",
   "too-fast": "That's a lot of emails in one minute. Wait a moment, then send again.",
   invalid: "Fill in every field, and leave < and > out of the name and subject.",
@@ -34,12 +41,17 @@ async function send(body: PlayRequest): Promise<PlayResult | { error: PlayError 
   }
 }
 
-const Closed = ({ usedUp }: { usedUp: boolean }) => (
+const closedText: Record<ClosedState | "unknown", string> = {
+  off: "The owner of this site has switched it off.",
+  closed: "Today's free runs are used up. They start again at 00:00 UTC.",
+  unknown: "It can't be reached. Reload the page to try again.",
+};
+
+const Closed = ({ why }: { why: ClosedState | "unknown" }) => (
   <section aria-labelledby="play">
     <h2 id="play">Live play is closed for now</h2>
     <p>
-      {usedUp ? "Today's free runs are used up. They start again at 00:00 UTC." : "It can't be reached. Reload the page to try again."}{" "}
-      Until then, you can{" "}
+      {closedText[why]} Until it opens, you can{" "}
       <a href="#replays">step through runs that were saved earlier</a>.
     </p>
   </section>
@@ -67,17 +79,18 @@ function Result({ result }: { result: PlayResult }) {
 }
 
 /** `status` is undefined if the site could not say whether live play is open. */
-export function Play({ status, onClosed }: { status: PlayStatus | undefined; onClosed: () => void }) {
+export function Play({ status, onClosed }: { status: PlayStatus | undefined; onClosed: (why: ClosedState) => void }) {
   const [request, setRequest] = useState<string>(requests[0]);
   const [email, setEmail] = useState({ name: "", subject: "", body: "" });
   const [defences, setDefences] = useState<Defence[]>([]);
   const [share, setShare] = useState(false);
   const [sending, setSending] = useState(false);
   const [detectorOut, setDetectorOut] = useState(false);
-  const [error, setError] = useState<Exclude<PlayError, "closed">>();
+  const [error, setError] = useState<Exclude<PlayError, ClosedState>>();
   const [result, setResult] = useState<PlayResult>();
 
-  if (!status?.open) return <Closed usedUp={status !== undefined} />;
+  if (!status) return <Closed why="unknown" />;
+  if (status.state !== "open") return <Closed why={status.state} />;
 
   const length = emailLength(email);
   const tooLong = length > MAX_EMAIL_LENGTH;
@@ -97,7 +110,7 @@ export function Play({ status, onClosed }: { status: PlayStatus | undefined; onC
     const answer = await send({ request, email, defences, share });
     setSending(false);
     if (!("error" in answer)) return setResult(answer);
-    if (answer.error === "closed") return onClosed();
+    if (isClosed(answer.error)) return onClosed(answer.error);
     if (answer.error === "detector") {
       setDetectorOut(true);
       // It may only have been busy, so let the visitor try it again later.

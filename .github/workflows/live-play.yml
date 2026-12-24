@@ -1,0 +1,35 @@
+name: Live play switch
+run-name: Turn live play ${{ inputs.live_play }}
+# Only people who can write to the repository can run this.
+on:
+  workflow_dispatch:
+    inputs:
+      live_play:
+        description: Live play on the website
+        type: choice
+        options: ["off", "on"]
+        default: "off"
+permissions: {}
+jobs:
+  switch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: live-play
+    steps:
+      # Uses no code from the repository or npm, so it still works when a build or a package is broken.
+      - name: Write the switch to the database
+        shell: bash
+        run: |
+          case "$LIVE_PLAY" in on|off) ;; *) echo "::error::Choose on or off"; exit 1 ;; esac
+          d1() { curl -sS --fail-with-body --retry 3 --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database$1" "${@:2}"; }
+          id=$(d1 "?name=$DATABASE" | jq -er --arg name "$DATABASE" '.result[] | select(.name == $name) | .uuid')
+          sql="INSERT OR REPLACE INTO settings (name, value) VALUES ('live_play', '$LIVE_PLAY') RETURNING value"
+          saved=$(d1 "/$id/query" --data "$(jq -n --arg sql "$sql" '{sql: $sql}')" | jq -er '.result[0].results[0].value')
+          [ "$saved" = "$LIVE_PLAY" ]
+          echo "Live play is now $saved." | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          LIVE_PLAY: ${{ inputs.live_play }}
+          DATABASE: prompt-injection-arena
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

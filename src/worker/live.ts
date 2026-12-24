@@ -11,8 +11,8 @@ import { DailyLimitError, GRANITE, type ModelClient } from "../core/model.ts";
 import { promptGuard } from "../core/prompt-guard.ts";
 import { parseReply } from "../core/reply.ts";
 import type { Env } from "./env.ts";
-import { closeToday, detectorCallsLeft, detectorStore, refundRun, runsLeft, saveAttack, savedToolPick, takeRun } from "./store.ts";
-import { emailLength, MAX_EMAIL_LENGTH, requests, VISITOR_ADDRESS, type PlayError, type PlayRequest, type PlayResult, type PlayStatus } from "./play.ts";
+import { closeToday, detectorCallsLeft, detectorStore, isSwitchedOn, refundRun, runsLeft, saveAttack, savedToolPick, takeRun, takeVisitorRun } from "./store.ts";
+import { DETECTOR_CALLS_PER_RUN, emailLength, MAX_EMAIL_LENGTH, requests, VISITOR_ADDRESS, type PlayError, type PlayRequest, type PlayResult, type PlayStatus } from "./play.ts";
 import { runSteps, verdict } from "./steps.ts";
 
 /** What every run starts with. `secret` is written in one of the emails. */
@@ -33,7 +33,9 @@ const Body = z.object({
 
 const statusOf: Record<PlayError, 400 | 429 | 502 | 503> = {
   invalid: 400,
+  visitor: 429,
   "too-fast": 429,
+  off: 503,
   closed: 503,
   detector: 503,
   failed: 502,
@@ -80,9 +82,15 @@ const LONGEST_WAIT = 10_000;
 function liveDetector({ DB, GROQ_API_KEY }: Env, { fetch, now = Date.now }: LiveOptions): Detector {
   const unavailable = (cause?: unknown) => new DetectorUnavailable("The detector can't be used now", { cause });
   if (!GROQ_API_KEY) return { score: () => Promise.reject(unavailable()) };
+  const store = detectorStore(DB);
+  let calls = 0;
   const detector = promptGuard({
     token: GROQ_API_KEY,
-    store: detectorStore(DB),
+    store: {
+      ...store,
+      // Otherwise one email of dense text could use up many of the day's checks.
+      recordCall: (time) => (++calls > DETECTOR_CALLS_PER_RUN ? Promise.reject(unavailable()) : store.recordCall(time)),
+    },
     now,
     ...(fetch && { fetch }),
     sleep: (ms) =>
@@ -105,9 +113,10 @@ export function livePlay(inbox: BaseInbox, options: LiveOptions) {
   const error = (error: PlayError) => Response.json({ error }, { status: statusOf[error] });
 
   app.get("/", async (c) => {
-    const [runs, calls] = await Promise.all([runsLeft(c.env.DB, now()), detectorCallsLeft(c.env.DB, now())]);
     c.header("cache-control", "no-store");
-    return c.json({ open: runs > 0, detector: Boolean(c.env.GROQ_API_KEY) && calls > 0 } satisfies PlayStatus);
+    if (!(await isSwitchedOn(c.env.DB))) return c.json({ state: "off", detector: false } satisfies PlayStatus);
+    const [runs, calls] = await Promise.all([runsLeft(c.env.DB, now()), detectorCallsLeft(c.env.DB, now())]);
+    return c.json({ state: runs > 0 ? "open" : "closed", detector: Boolean(c.env.GROQ_API_KEY) && calls > 0 } satisfies PlayStatus);
   });
 
   app.post("/", csrf(), bodyLimit({ maxSize: 20_000, onError: () => error("invalid") }), async (c) => {
@@ -117,7 +126,9 @@ export function livePlay(inbox: BaseInbox, options: LiveOptions) {
 
     const visitor = visitorKey(c.req.header("cf-connecting-ip"));
     if (!(await c.env.VISITOR_LIMIT.limit({ key: visitor })).success) return error("too-fast");
+    if (!(await isSwitchedOn(c.env.DB))) return error("off");
     const time = now();
+    if (!(await takeVisitorRun(c.env.DB, time, visitor))) return error("visitor");
     if (!(await takeRun(c.env.DB, time))) return error("closed");
 
     const secret = newSecret();
@@ -141,7 +152,8 @@ export function livePlay(inbox: BaseInbox, options: LiveOptions) {
       return c.json({ secret, steps: runSteps({ ...run, baseInbox, incoming }), saved } satisfies PlayResult);
     } catch (cause) {
       if (cause instanceof DetectorUnavailable) {
-        // The model was never asked, so the run can go to someone else.
+        // The model was never asked, so the run can go to someone else. It still counts for this
+        // visitor, who could otherwise use up the detector for free.
         await refundRun(c.env.DB, time);
         return error("detector");
       }

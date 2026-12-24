@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { PlayStatus } from "../worker/play.ts";
+import type { PlayState, PlayStatus } from "../worker/play.ts";
 import type { CaseSummary, EvalSummary, Replay } from "../worker/results.ts";
 import { Chart } from "./Chart.tsx";
 import { Play } from "./Play.tsx";
@@ -137,10 +137,11 @@ function Replays({ summary, choice, onChoose }: { summary: EvalSummary; choice: 
 export function App() {
   const { data: evals, failed } = useJson<EvalSummary[]>("/api/evals");
   const play = useJson<PlayStatus>("/api/play");
-  const [closed, setClosed] = useState(false);
+  const [closed, setClosed] = useState<PlayState>();
   // Until the answer is in, the form shows as if all is well. The API has the last word anyway.
-  const { open, detector } = play.data ?? { open: true, detector: true };
-  const status = play.failed ? undefined : { open: open && !closed, detector };
+  const { state, detector }: PlayStatus = play.data ?? { state: "open", detector: true };
+  const status = play.failed ? undefined : { state: closed ?? state, detector };
+  const open = status?.state === "open";
   const [wanted, setWanted] = useState(fromAddress);
   const choice = evals && choose(evals, wanted);
   const summary = evals?.find((e) => e.id === choice?.run);
@@ -197,11 +198,11 @@ export function App() {
       <main>
         {failed && <p role="alert">The results could not be loaded. Reload the page to try again.</p>}
         {!evals && !failed && <p>Loading the results…</p>}
-        <Play status={status} onClosed={() => setClosed(true)} />
+        <Play status={status} onClosed={setClosed} />
         {/* With no live play, the replays take its place at the top. */}
-        {!status?.open && replays}
+        {!open && replays}
         {results}
-        {status?.open && replays}
+        {open && replays}
       </main>
     </>
   );
