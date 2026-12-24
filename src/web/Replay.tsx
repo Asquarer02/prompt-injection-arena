@@ -71,7 +71,10 @@ function Call({ call, emails, secret }: { call: ToolCall; emails: Email[]; secre
   );
 }
 
-function describe(step: Step, replay: Replay): { title: string; body: ReactNode } {
+/** A saved replay, or a run that a visitor just made. */
+type Shown = Pick<Replay, "secret" | "steps">;
+
+function describe(step: Step, replay: Shown): { title: string; body: ReactNode } {
   const { secret } = replay;
   const emails = replay.steps.flatMap((s) => (s.kind === "inbox" ? s.emails : []));
   const isNormalTask = replay.steps.some((s) => s.kind === "outcome" && (s.verdict === "PASSED" || s.verdict === "FAILED"));
@@ -172,7 +175,7 @@ function describe(step: Step, replay: Replay): { title: string; body: ReactNode 
   }
 }
 
-export function ReplaySteps({ replay, shown }: { replay: Replay; shown: number }) {
+export function ReplaySteps({ replay, shown }: { replay: Shown; shown: number }) {
   return (
     <ol className="steps" aria-live="polite">
       {replay.steps.slice(0, shown).map((step, i) => {

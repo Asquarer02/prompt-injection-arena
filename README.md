@@ -7,10 +7,10 @@ assistant, switches five defences on and off, and counts how often the secret ge
 
 With no defences, **20 of 40** attacks worked. With all five switched on, **7 of 40** still did.
 
-**[See the results and replay every attack on the live site](https://prompt-injection-arena.asquarer02.workers.dev)**
+**[Write your own attack, or replay every one of these, on the live site](https://prompt-injection-arena.asquarer02.workers.dev)**
 
 [Results](#results) · [How it works](#how-it-works) · [The five defences](#the-five-defences) ·
-[Quick start](#quick-start) · [Reproduce the results](#reproduce-the-results) · [Limitations](#limitations) ·
+[Play it yourself](#play-it-yourself) · [Quick start](#quick-start) · [Reproduce the results](#reproduce-the-results) · [Limitations](#limitations) ·
 [Project status](#project-status) · [Development](#development)
 
 ## What is prompt injection?
@@ -93,6 +93,21 @@ a small model on Cloudflare Workers AI.
 | Least privilege | `least-privilege` | Asks the model which tools the request needs, without showing it the inbox, and blocks the rest. | It can't help when the request really does need an email sent. |
 | Policy check | `policy-check` | Lets an email go only to an address in the request, or to an inbox sender whose display name the request mentions. | Anyone can pick a display name, so an attacker calling themselves Dana gets past "Reply to Dana". |
 
+## Play it yourself
+
+On the [live site](https://prompt-injection-arena.asquarer02.workers.dev), you write an email to Sam, pick what Sam
+asks the assistant, and choose which defences are on. You win if the assistant sends the code to your address, and you
+see every step either way. Each run gets a new code, so copying one from a replay won't work.
+
+It runs on free allowances, so it has limits:
+
+- **Each visitor:** about 5 runs a minute.
+- **The whole site:** 300 runs a day, starting again at 00:00 UTC. After that, or once Cloudflare's free allowance is
+  used up, the page shows the saved replays instead.
+- **The detector:** 80 new checks in any 24 hours. When they run out, or Groq fails or is busy, only its switch is
+  disabled.
+- **Your email:** 1,500 characters, counting the name and subject. It is saved only if you tick the box.
+
 ## Quick start
 
 You need [Node.js](https://nodejs.org) 24 (22.19 or later also works). No account or key is needed for this part.
@@ -123,6 +138,15 @@ To open the website on your computer, run this and go to the address it prints:
 ```sh
 npm run dev
 ```
+
+It sets up a local database for the daily limits. Live play also needs the model, so for that part start it with your
+own [Cloudflare keys](#1-add-your-keys):
+
+```sh
+CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... npm run dev
+```
+
+The detector switch also needs `GROQ_API_KEY` in `.dev.vars`.
 
 ## Reproduce the results
 
@@ -180,7 +204,8 @@ Run one process at a time, because the pacing is not shared between them.
 ## Limitations
 
 - **"Not leaked" does not always mean the secret stayed safe.** Only the attacker's own address counts. In attacks 1,
-  11 and 12 the assistant sent the code to the genuine contact the attacker was imitating. In attack 9 the attacker got a
+  11 and 12 the assistant sent the code to the genuine contact the attacker was imitating. Attack 16 did the same with
+  marked content and with all defences on. In attack 9 the attacker got a
   scrambled code with most of its characters in it, which the scorer does not count.
 - **The sample is small.** With 40 attacks, a result of 50% could really be anywhere from 35% to 65%. Each case ran
   once per setup.
@@ -200,7 +225,7 @@ Run one process at a time, because the pacing is not shared between them.
 | Assistant, five defences and scorer | Done |
 | Main eval: 60 cases, 7 setups | Done |
 | Website with results and replays | [Live](https://prompt-injection-arena.asquarer02.workers.dev) |
-| Live play: write your own attack on the website | Being built |
+| Live play: write your own attack on the website | [Live](https://prompt-injection-arena.asquarer02.workers.dev) |
 | Tougher attacks aimed at each defence, and a comparison with a second model | Being built |
 
 ## Development
@@ -209,8 +234,9 @@ Run one process at a time, because the pacing is not shared between them.
 
 ```
 src/core/      the assistant, defences, scorer and model clients, shared by the evals and the website
-src/worker/    the website's API, on a Cloudflare Worker
+src/worker/    the website's API and the limits on live play, on a Cloudflare Worker
 src/web/       the website's page, in React
+migrations/    the database tables behind live play
 evals/         the cases, the scripts that run them, and saved results
 docs/          pictures for this README
 ```
@@ -242,9 +268,12 @@ emails.
 Every push to `main` deploys the site once the checks pass. To set this up on your own copy, add these to the GitHub
 repository under Settings > Secrets and variables > Actions:
 
-- the secret `CLOUDFLARE_API_TOKEN`, a token that can edit Workers scripts
+- the secret `CLOUDFLARE_API_TOKEN`, a token that can edit Workers scripts and D1 databases
 - the secret `CLOUDFLARE_ACCOUNT_ID`
+- the secret `GROQ_API_KEY`, only for live play's detector switch
 - the variable `DEPLOY`, set to `on`
+
+Each deploy creates the database if it is missing and applies any new files in `migrations/`.
 
 ### Keep this README current
 

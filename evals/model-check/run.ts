@@ -2,7 +2,7 @@
 // Usage: npm run model-check -- [model] [run number]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { runCase, type CaseRun } from "../../src/core/agent.ts";
-import { verdict } from "../format.ts";
+import { verdict } from "../../src/worker/steps.ts";
 import { liveModel, loadDataset } from "../setup.ts";
 
 const model = liveModel(process.argv[2]);

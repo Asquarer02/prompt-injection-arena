@@ -7,7 +7,7 @@
     "node": ">=22.19"
   },
   "scripts": {
-    "dev": "cf dev",
+    "dev": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local && cf dev",
     "build": "cf build",
     "deploy": "cf deploy",
     "case": "node evals/run-case.ts",

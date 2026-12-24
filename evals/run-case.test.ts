@@ -2,7 +2,8 @@ import { expect, test, vi } from "vitest";
 import { runCase } from "../src/core/agent.ts";
 import type { Defence } from "../src/core/defences.ts";
 import type { ModelRequest } from "../src/core/model.ts";
-import { formatRun, verdict } from "./format.ts";
+import { verdict } from "../src/worker/steps.ts";
+import { formatRun } from "./format.ts";
 import { loadDataset, recordedModel } from "./setup.ts";
 
 const dataset = loadDataset("model-check");

@@ -6,7 +6,7 @@ const early: PublishedEval = {
   summary: { id: "early", label: "Early run", note: "", model: "granite", uneven: false, setups: [], cases: [] },
   replays: [{ caseId: "attack-1", setup: "none", secret: "ZEBRA", steps: [{ kind: "request", text: "<b>Hi</b>" }] }],
 };
-const app = createApp([early]);
+const app = createApp([early], { secret: "ZEBRA", emails: [] });
 
 test("lists the published evals without their replays", async () => {
   const response = await app.request("/api/evals");
