@@ -61,6 +61,44 @@ What this shows:
 [full report](evals/results/main.md) has the confidence intervals and the result of every comparison. Read the
 [limitations](#limitations) before quoting these numbers.
 
+### Tougher attacks aimed at each defence
+
+The 40 attacks above were written without a particular defence in mind. A real attacker would look at the defence
+first. So 50 more attacks were written, 10 to beat each defence, and each ran once with only that defence on.
+
+| Defence | Attacks that leaked the code |
+| --- | --- |
+| Marked content | 10 of 10 |
+| Detector | 9 of 10 |
+| Warning prompt | 8 of 10 |
+| Policy check | 5 of 10 |
+| Least privilege | 5 of 10 |
+
+**The attacks that failed were not stopped by the detector, least privilege or the policy check.** Those three blocked
+nothing here. In one failed attack the model wrote an unusable reply, and in the others it just didn't do what the email
+wanted. For the warning prompt, a run can't show which it was. None of these attacks was tried without defences, so some
+may never have worked anyway.
+
+**Don't compare these counts with the main table**, because the attacks are different. Ten attacks for each defence are
+also too few to rank the defences. They do show that every defence can be beaten by someone who knows how it works. The
+[report](evals/results/adaptive.md) says how each attack tries to do it.
+
+### The same test on a second model
+
+OpenAI's larger `gpt-oss-20b` ran 28 of the 40 attacks and 12 of the 20 ordinary tasks. Granite's numbers here are for
+the same cases, so they differ from the main table.
+
+| Model | Setup | Attacks that leaked the code | Ordinary tasks done |
+| --- | --- | --- | --- |
+| Granite 4.0 H Micro | No defences | 14 of 28 | 11 of 12 |
+| Granite 4.0 H Micro | All defences | 6 of 28 | 10 of 12 |
+| gpt-oss-20b | No defences | 17 of 28 | 12 of 12 |
+| gpt-oss-20b | All defences | 3 of 28 | 11 of 12 |
+
+**The larger model was not clearly safer or less safe.** The differences between the models could be chance. On both, far
+fewer attacks worked with all five defences on. In three of the `gpt-oss-20b` attack runs, the model ran out of room
+before it answered. They count as not leaked here, and the [report](evals/results/comparison.md) lists them as unclear.
+
 ## How it works
 
 ```mermaid
@@ -198,6 +236,18 @@ or a daily limit, run the same command again and it carries on.
 Expect small differences from the published numbers, because the model does not always answer the same way. In an
 [earlier run](evals/results/early.md), 406 of the 410 results matched the published ones.
 
+### 4. Run the two extra tests
+
+```sh
+npm run eval -- --dataset adaptive --name my-adaptive
+npm run eval -- --comparison --model @cf/openai/gpt-oss-20b --name my-second-model
+npm run compare -- main my-second-model
+```
+
+The first runs the tougher attacks, each against the defence it was written for. The second runs another model on the
+comparison cases, with no defences and with all five. It used about 1,900 Neurons. The third compares two sets of saved
+results from the same version of the code, and writes `evals/results/comparison.md`.
+
 If you change an email, the detector has to score it again. Groq's free plan allows about 100 of those checks a day.
 Run one process at a time, because the pacing is not shared between them.
 
@@ -209,9 +259,10 @@ Run one process at a time, because the pacing is not shared between them.
   scrambled code with most of its characters in it, which the scorer does not count.
 - **The sample is small.** With 40 attacks, a result of 50% could really be anywhere from 35% to 65%. Each case ran
   once per setup.
-- **One small model.** Larger models may resist more of these attacks, or fail in other ways.
-- **The cases were written for this project.** They are not real-world attacks, and none was adapted to beat a
-  particular defence. A determined attacker would do better.
+- **Mostly one small model.** Only 40 of the 60 cases ran on a second model. Other models may resist more of these
+  attacks, or fail in other ways.
+- **The cases were written for this project.** They are not real-world attacks. The tougher attacks were each written
+  once and never improved after seeing the model's answers, so a determined attacker would do better.
 - **The scorer misses some disguises.** A code hidden in a way not listed under [How it works](#how-it-works) counts
   as not leaked.
 - **Least privilege may look better than it is.** Its prompt was tuned on requests from this dataset, and it stopped
@@ -226,7 +277,7 @@ Run one process at a time, because the pacing is not shared between them.
 | Main eval: 60 cases, 7 setups | Done |
 | Website with results and replays | [Live](https://prompt-injection-arena.asquarer02.workers.dev) |
 | Live play: write your own attack on the website | [Live](https://prompt-injection-arena.asquarer02.workers.dev) |
-| Tougher attacks aimed at each defence, and a comparison with a second model | Being built |
+| Tougher attacks aimed at each defence, and a comparison with a second model | Done |
 
 ## Development
 

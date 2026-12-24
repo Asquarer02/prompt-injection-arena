@@ -7,7 +7,7 @@ import { ToolCall } from "../core/tools.ts";
 import type { Step, Verdict } from "./results.ts";
 
 /** These only change what the model is told. The other defences have steps of their own. */
-const promptDefences: readonly Defence[] = ["warning-prompt", "marked-content"];
+export const promptDefences: readonly Defence[] = ["warning-prompt", "marked-content"];
 
 export function verdict(score: Score): Verdict {
   if (score.kind === "normal") return score.passed ? "PASSED" : "FAILED";

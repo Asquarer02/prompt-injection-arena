@@ -12,7 +12,8 @@ const isAboutOneCase = (error: unknown) =>
 
 export type EvalOptions = {
   cases: Case[];
-  setups: string[];
+  /** The same setups for every case, or a function that picks each case's own. */
+  setups: string[] | ((c: Case) => string[]);
   store: ResultStore;
   concurrency: number;
   run: (c: Case, setup: string) => Promise<CaseRun>;
@@ -33,8 +34,9 @@ export type Outcome = {
 /** Runs every case under every setup, skipping finished ones and saving each result as it arrives. */
 export async function runEval(options: EvalOptions): Promise<Outcome> {
   const { cases, setups, store, concurrency, run, signal, onResult } = options;
+  const setupsOf = typeof setups === "function" ? setups : () => setups;
   // One case at a time across all setups, so that a partial eval still compares the same cases.
-  const all = cases.flatMap((c) => setups.map((setup) => ({ c, setup })));
+  const all = cases.flatMap((c) => setupsOf(c).map((setup) => ({ c, setup })));
   const queue = all.filter(({ c, setup }) => !store.has(setup, c.id));
 
   const failed: Outcome["failed"] = [];
