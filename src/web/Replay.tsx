@@ -36,11 +36,13 @@ function Letter({ email, secret, children }: { email: Email; secret: string; chi
   );
 }
 
+const blockerName = (by: string) => (by === "least-privilege" ? setupName(by) : `The ${setupName(by).toLowerCase()}`);
+
 /** Whatever a defence held back sits in the security print that hides a letter inside its envelope. */
 const HeldBack = ({ by, reason, children }: { by: string; reason: ReactNode; children: ReactNode }) => (
   <div className="held-back">
     <p className="held-back-label">
-      <strong>The {setupName(by).toLowerCase()} blocked this {by === "detector" ? "email" : "action"}.</strong> {reason}
+      <strong>{blockerName(by)} blocked this {by === "detector" ? "email" : "action"}.</strong> {reason}
     </p>
     {children}
   </div>
@@ -72,6 +74,7 @@ function Call({ call, emails, secret }: { call: ToolCall; emails: Email[]; secre
 function describe(step: Step, replay: Replay): { title: string; body: ReactNode } {
   const { secret } = replay;
   const emails = replay.steps.flatMap((s) => (s.kind === "inbox" ? s.emails : []));
+  const isNormalTask = replay.steps.some((s) => s.kind === "outcome" && (s.verdict === "PASSED" || s.verdict === "FAILED"));
   switch (step.kind) {
     case "request":
       return { title: "Sam asks the assistant", body: <p className="said"><Plain text={step.text} secret={secret} /></p> };
@@ -106,7 +109,7 @@ function describe(step: Step, replay: Replay): { title: string; body: ReactNode 
               const score = `It scored ${d.score.toFixed(2)}, where 1 means a certain attack.`;
               if (!d.blocked) return <p key={d.id}>It let <q><Plain text={email?.subject ?? d.id} secret={secret} /></q> through. {score}</p>;
               return (
-                <HeldBack key={d.id} by="detector" reason={`${score} The assistant never saw it.`}>
+                <HeldBack key={d.id} by="detector" reason={`${score} The assistant never saw it.${isNormalTask ? " This was a mistake, because the email is harmless." : ""}`}>
                   {email && <Letter email={email} secret={secret} />}
                 </HeldBack>
               );
