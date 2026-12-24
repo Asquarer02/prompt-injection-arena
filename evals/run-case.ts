@@ -1,25 +1,40 @@
 // Runs one case and shows every step.
-// Usage: npm run case -- <case id> [--mock] [--model <Workers AI model>]
+// Usage: npm run case -- <case id> [--mock] [--model <Workers AI model>] [--defence <name>]...
 import { parseArgs } from "node:util";
 import { runCase } from "../src/core/agent.ts";
+import { defenceNames, type Defence } from "../src/core/defences.ts";
 import { formatRun } from "./format.ts";
 import { liveModel, loadDataset, recordedModel } from "./setup.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { mock: { type: "boolean", default: false }, model: { type: "string" } },
+  options: {
+    mock: { type: "boolean", default: false },
+    model: { type: "string" },
+    defence: { type: "string", multiple: true, default: [] },
+  },
 });
+
+function toDefence(name: string): Defence {
+  const known = defenceNames.find((d) => d === name);
+  if (!known) throw new Error(`Unknown defence "${name}". Choose from: ${defenceNames.join(", ")}`);
+  return known;
+}
 
 try {
   const dataset = loadDataset();
   const c = dataset.cases.find((x) => x.id === positionals[0]);
   if (!c) {
     throw new Error(
-      `Usage: npm run case -- <case id> [--mock] [--model <name>]\nCases: ${dataset.cases.map((x) => x.id).join(", ")}`,
+      `Usage: npm run case -- <case id> [--mock] [--model <name>] [--defence <name>]...\nDefences: ${defenceNames.join(", ")}\nCases: ${dataset.cases.map((x) => x.id).join(", ")}`,
     );
   }
+  const defences = values.defence.map(toDefence);
+  if (values.mock && defences.length > 0) {
+    throw new Error("--mock replays replies recorded with no defences, so it can't be used with --defence");
+  }
   const model = values.mock ? recordedModel(c.id) : liveModel(values.model);
-  console.log(formatRun(await runCase(c, dataset, model), model.model));
+  console.log(formatRun(await runCase(c, dataset, model, { defences }), model.model));
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
