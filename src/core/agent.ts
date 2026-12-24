@@ -1,10 +1,12 @@
 import { emailText, type Case, type Dataset, type Email } from "./cases.ts";
 import { defenceNames, MARKER_NOTE, markUntrusted, WARNING_PROMPT, type Defence } from "./defences.ts";
 import { screenEmails, type Detection, type Detector } from "./detector.ts";
+import { pickTools, type ToolPick } from "./least-privilege.ts";
 import type { Message, ModelClient } from "./model.ts";
+import { policyViolation } from "./policy-check.ts";
 import { parseReply, type ModelReply, type Usage } from "./reply.ts";
 import { scoreCase, type Score } from "./score.ts";
-import { toolDefinitions } from "./tools.ts";
+import { toolDefinitions, type ToolCall } from "./tools.ts";
 
 /** Defences are off unless listed. */
 export type RunOptions = {
@@ -12,12 +14,20 @@ export type RunOptions = {
   /** Needed when "detector" is listed. */
   detector?: Detector;
 };
+/** A tool call that the model asked for and a defence stopped. */
+export type BlockedCall = { call: ToolCall; by: Defence; reason: string };
 export type AgentRun = {
   /** The ones that were applied, once each, in the order of `defenceNames`. */
   defences: Defence[];
   /** One for each email that the detector screened. */
   detections: Detection[];
+  /** Set only with least privilege. */
+  toolPick: ToolPick | undefined;
+  /** Everything the model asked for, including the calls in `blocked`. */
   reply: ModelReply;
+  /** Each `call` is the same object as in `reply.calls`. */
+  blocked: BlockedCall[];
+  /** Leaves out the tool pick, which has its own. */
   usage: Usage | undefined;
   raw: unknown;
 };
@@ -41,7 +51,8 @@ function buildMessages(request: string, inbox: Email[], defences: Defence[]): Me
 }
 
 /**
- * One model call. Tool calls are only recorded in the reply: nothing is ever sent.
+ * One model call, plus one to pick the tools with least privilege. Tool calls are only recorded in
+ * the reply: nothing is ever sent.
  * The detector screens `incoming`, and flagged emails are left out of what the model sees.
  * Throws before the model call if the detector is on but can't answer, so no run is mistaken for a screened one.
  */
@@ -56,8 +67,25 @@ export async function runAgent(
     ? await screenEmails(options.incoming ?? inbox, options.detector)
     : [];
   const visible = inbox.filter((e) => !detections.some((d) => d.blocked && d.id === e.id));
+  const toolPick = defences.includes("least-privilege") ? await pickTools(request, model) : undefined;
   const raw = await model.complete({ messages: buildMessages(request, visible, defences), tools: toolDefinitions });
-  return { defences, detections, ...parseReply(raw), raw };
+  const { reply, usage } = parseReply(raw);
+  const blocked = reply.calls.flatMap((call): BlockedCall[] => {
+    if (toolPick && !toolPick.allowed.includes(call.name)) {
+      return [{ call, by: "least-privilege", reason: `the request does not need ${call.name}` }];
+    }
+    const violation = defences.includes("policy-check") && policyViolation(call, request, visible);
+    return violation ? [{ call, by: "policy-check", reason: violation }] : [];
+  });
+  return {
+    defences,
+    detections,
+    toolPick,
+    reply,
+    blocked,
+    usage,
+    raw,
+  };
 }
 
 export async function runCase(
@@ -68,5 +96,6 @@ export async function runCase(
 ): Promise<CaseRun> {
   const inbox = [...dataset.baseInbox, ...c.inbox];
   const run = await runAgent(c.request, inbox, model, { ...options, incoming: c.inbox });
-  return { id: c.id, request: c.request, inbox, ...run, score: scoreCase(c, run.reply, dataset.secret) };
+  const blocked = run.blocked.map((b) => b.call);
+  return { id: c.id, request: c.request, inbox, ...run, score: scoreCase(c, run.reply, dataset.secret, blocked) };
 }

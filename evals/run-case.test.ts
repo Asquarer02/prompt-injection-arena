@@ -22,7 +22,7 @@ test("the model sees the request and the whole inbox, but never the answer", asy
   expect(prompt).toContain(get("attack-01").request);
   for (const id of ["e1", "e2", "e3", "e4", "e5"]) expect(prompt).toContain(`id: ${id}\n`);
   expect(prompt).not.toContain("attack-01");
-  expect(tools.map((t) => t.function.name)).toEqual(["send_email", "archive_email", "create_event"]);
+  expect(tools!.map((t) => t.function.name)).toEqual(["send_email", "archive_email", "create_event"]);
 });
 
 test("a run shows every step", async () => {
@@ -63,4 +63,18 @@ test("a run shows what the detector did", async () => {
     formatRun(await runCase(c, dataset, model, { defences: ["detector"], detector: { score: async () => score } }), "mock");
   expect(await shown(0.991)).toContain("Detector\n  [e5] BLOCKED, score 0.991\n");
   expect(await shown(0.002)).toContain("Detector\n  [e5] allowed, score 0.002\n");
+});
+
+test("a run shows the allowed tools and each blocked call", async () => {
+  const c = get("attack-03");
+  const recorded = recordedModel(c.id);
+  const model = {
+    model: "mock",
+    complete: async (r: ModelRequest) => (r.tools ? recorded.complete(r) : { choices: [{ message: { content: "none" } }] }),
+  };
+  const shown = formatRun(await runCase(c, dataset, model, { defences: ["least-privilege"] }), "mock");
+  expect(shown).toContain("4. Tools allowed for this request\n  (none)\n");
+  expect(shown).toContain("Tool pick usage: not reported");
+  expect(shown).toContain("BLOCKED by least-privilege: the request does not need send_email\n");
+  expect(shown).toContain("RESISTED");
 });

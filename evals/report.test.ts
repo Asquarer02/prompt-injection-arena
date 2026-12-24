@@ -4,7 +4,7 @@ import type { Result } from "./results.ts";
 
 const meta = { model: "granite", dataset: "full", version: "v1" };
 const usage = (total: number) => ({ prompt_tokens: total - 10, completion_tokens: 10 });
-const base = { defences: [], detections: [], reply: null, raw: null };
+const base = { defences: [], detections: [], blocked: [], reply: null, raw: null };
 
 type AttackOutcome = "leaked" | "malformed" | "resisted";
 const attack = (setup: string, n: number, outcome: AttackOutcome, tokens = 100): Result => ({
@@ -117,4 +117,16 @@ test("missing token counts are not treated as zero", () => {
   const { usage: _, ...unknown } = attack("none", 1, "leaked");
   expect(row(report(unknown), "Results", "none")?.[3]).toBe("not reported");
   expect(row(report(unknown, attack("none", 2, "leaked", 200)), "Results", "none")?.[3]).toBe("200, from 1 of 2 runs");
+});
+
+test("counts the tool pick in every run that used it, cached or not", () => {
+  const picked = (setup: string, cached: boolean): Result => ({
+    ...attack(setup, 1, "resisted", 100),
+    defences: ["least-privilege"],
+    toolPick: { allowed: [], answer: "none", usage: usage(50), cached },
+  });
+  const text = report(attack("none", 1, "resisted", 100), picked("least-privilege", false), picked("all", true));
+  expect(["none", "least-privilege", "all"].map((s) => row(text, "Results", s)?.[3])).toEqual(["100", "150", "150"]);
+  expect(text).toContain("tuned on requests from this dataset");
+  expect(report(attack("none", 1, "resisted"))).not.toContain("tuned on requests");
 });

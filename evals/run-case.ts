@@ -30,8 +30,8 @@ try {
     );
   }
   const defences = values.defence.map(toDefence);
-  if (values.mock && defences.length > 0) {
-    throw new Error("--mock replays replies recorded with no defences, so it can't be used with --defence");
+  if (values.mock && defences.some((d) => d !== "policy-check")) {
+    throw new Error("--mock replays replies recorded with no defences, so only policy-check works with it");
   }
   const model = values.mock ? recordedModel(c.id) : liveModel(values.model);
   const detector = defences.includes("detector") ? liveDetector() : undefined;

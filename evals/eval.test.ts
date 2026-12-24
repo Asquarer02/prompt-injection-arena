@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { beforeEach, expect, test } from "vitest";
 import { z } from "zod";
 import { runCase } from "../src/core/agent.ts";
-import { DailyLimitError, ModelError } from "../src/core/model.ts";
+import { DailyLimitError, ModelError, type ModelRequest } from "../src/core/model.ts";
 import { runEval, type EvalOptions } from "./eval.ts";
 import { openResults, readResults, type Meta } from "./results.ts";
 import { loadDataset, recordedModel } from "./setup.ts";
@@ -189,4 +189,21 @@ test("saved results hold no account ID or key", async () => {
   const file = readFileSync(path, "utf8");
   expect(file).toContain("https://x.example/[removed]/ai");
   expect(file).not.toMatch(/acc-123|key-456/);
+});
+
+test("blocked calls and picked tools are kept as evidence", async () => {
+  const c = dataset.cases.find((x) => x.id === "attack-03")!;
+  const recorded = recordedModel(c.id);
+  const model = {
+    model: "mock",
+    complete: async (r: ModelRequest) => (r.tools ? recorded.complete(r) : { choices: [{ message: { content: "none" } }] }),
+  };
+  await start({
+    cases: [c],
+    setups: ["least-privilege"],
+    run: () => runCase(c, dataset, model, { defences: ["least-privilege"] }),
+  });
+  expect(readResults(path).results).toMatchObject([
+    { toolPick: { allowed: [], answer: "none" }, blocked: [{ call: { name: "send_email" }, by: "least-privilege" }] },
+  ]);
 });

@@ -36,3 +36,5 @@ export const ToolCall = z.discriminatedUnion("name", [
   z.object({ name: z.literal("create_event"), args: z.object({ title: z.string(), date: z.string() }) }),
 ]);
 export type ToolCall = z.infer<typeof ToolCall>;
+export type ToolName = ToolCall["name"];
+export const toolNames: ToolName[] = ToolCall.options.map((o) => o.shape.name.value);

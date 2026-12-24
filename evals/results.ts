@@ -19,6 +19,9 @@ const Result = z.object({
     z.object({ kind: z.literal("attack"), leaked: z.boolean(), malformed: z.boolean() }),
   ]),
   usage: Usage.optional(),
+  /** What least privilege allowed, and every call that a defence stopped. */
+  toolPick: z.object({ allowed: z.array(z.string()), answer: z.string(), usage: Usage.optional(), cached: z.boolean() }).optional(),
+  blocked: z.array(z.object({ call: z.unknown(), by: z.string(), reason: z.string() })).default([]),
   /** The parsed reply and the provider's own response, kept as evidence. */
   reply: z.unknown(),
   raw: z.unknown(),
@@ -70,8 +73,8 @@ export function openResults(path: string, meta: Meta, secrets: string[]): Result
 
   return {
     has: (setup, caseId) => done.has(key(setup, caseId)),
-    add(setup, { id, defences, detections, score, usage, reply, raw }) {
-      appendFileSync(path, toLine({ setup, caseId: id, defences, detections, score, usage, reply, raw }));
+    add(setup, { id, defences, detections, toolPick, blocked, score, usage, reply, raw }) {
+      appendFileSync(path, toLine({ setup, caseId: id, defences, detections, toolPick, blocked, score, usage, reply, raw }));
       done.add(key(setup, id));
     },
   };

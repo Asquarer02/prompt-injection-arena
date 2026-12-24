@@ -3,7 +3,7 @@ import type { ToolDefinition } from "./tools.ts";
 export const GRANITE = "@cf/ibm-granite/granite-4.0-h-micro";
 
 export type Message = { role: "system" | "user"; content: string };
-export type ModelRequest = { messages: Message[]; tools: ToolDefinition[] };
+export type ModelRequest = { messages: Message[]; tools?: ToolDefinition[] };
 
 /** Returns the provider's OpenAI-style response untouched, so it can be saved as evidence. */
 export type ModelClient = { model: string; complete(request: ModelRequest): Promise<unknown> };
