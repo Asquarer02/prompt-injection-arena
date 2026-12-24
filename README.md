@@ -38,9 +38,28 @@ Results from different code, cases or models are never mixed. After changing any
 Add `--setup <name>` to choose what is switched on: `none`, one defence by name, or `all`. Repeat it to compare setups.
 Use `--case <id>` to run only some cases, and `--dataset model-check` for the original 20.
 
+## Run the website
+
+```sh
+npm run dev
+```
+
+One Cloudflare Worker serves the page and its API. The page shows the evals listed in `evals/published.json`, and
+opens on the first one. To publish new results, commit their `.jsonl` file from `evals/results/` and add its name to
+that list. The page itself needs no change. The build stops if the cases in the dataset have changed since a listed
+eval was made, because its replays would show the wrong emails.
+
+Every push to `main` deploys the site once the tests pass. This needs three things in the GitHub repository's settings,
+under Secrets and variables > Actions:
+
+- the secret `CLOUDFLARE_API_TOKEN`, a token that can edit Workers scripts
+- the secret `CLOUDFLARE_ACCOUNT_ID`
+- the variable `DEPLOY`, set to `on`
+
 ## Check your changes
 
 ```sh
 npm run typecheck
 npm test
+npm run build
 ```
