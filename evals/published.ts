@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { PublishedEval } from "../src/worker/results.ts";
 import { Entry, publish } from "./publish.ts";
 import { readResults } from "./results.ts";
-import { datasetId, datasetNames, loadDataset } from "./setup.ts";
+import { datasetId, publishableDatasets, loadDataset } from "./setup.ts";
 
 const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 
@@ -19,7 +19,7 @@ export const publishedFiles = (): string[] => [list, ...readList().map(resultsFi
 export function loadPublished(): PublishedEval[] {
   return readList().map((entry) => {
     const file = readResults(resultsFile(entry));
-    const name = datasetNames.find((n) => datasetId(n) === file.meta.dataset);
+    const name = publishableDatasets.find((n) => datasetId(n) === file.meta.dataset);
     if (!name) throw new Error(`${entry.name} was made with dataset ${file.meta.dataset}, which has changed since or is not for the website`);
     return publish(entry, file, loadDataset(name));
   });

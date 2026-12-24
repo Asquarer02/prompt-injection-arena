@@ -14,8 +14,8 @@ export type Entry = z.infer<typeof Entry>;
 
 const Reply = z.object({ text: z.string(), calls: z.array(ToolCall), problems: z.array(z.string()) });
 
-/** These only change what the model is told. The other defences have steps of their own. */
-const promptDefences: readonly Defence[] = ["warning-prompt", "marked-content"];
+/** These only change what the model is told, so nothing in a run shows them at work. */
+export const promptDefences: readonly Defence[] = ["warning-prompt", "marked-content"];
 
 function rate(results: Result[], kind: Case["kind"], hit: "LEAKED" | "PASSED"): Rate | null {
   const ofKind = results.filter((r) => r.score.kind === kind);

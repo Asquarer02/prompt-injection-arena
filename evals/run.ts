@@ -15,7 +15,7 @@ import { verdict } from "./format.ts";
 import { paced } from "./pace.ts";
 import { formatReport } from "./report.ts";
 import { openResults, readResults } from "./results.ts";
-import { datasetId, datasetNames, hash, liveDetector, liveModel, loadAdaptive, loadDataset, recordedModel } from "./setup.ts";
+import { datasetId, publishableDatasets, hash, liveDetector, liveModel, loadAdaptive, loadDataset, recordedModel } from "./setup.ts";
 import { maxTokensFor } from "./token-cap.ts";
 
 // Workers AI allows 300 text generation requests a minute. This leaves room for other work on the account.
@@ -57,7 +57,7 @@ function codeVersion(): string {
 
 async function main() {
   // Recorded replies exist only for the model-check cases.
-  const datasetName = pick("dataset", values.dataset ?? (values.mock ? "model-check" : "full"), [...datasetNames, "adaptive"]);
+  const datasetName = pick("dataset", values.dataset ?? (values.mock ? "model-check" : "full"), [...publishableDatasets, "adaptive"]);
   const dataset = loadDataset(datasetName);
   const caseIds = dataset.cases.map((c) => c.id);
   const wanted = new Set(values.case.map((id) => pick("case", id, caseIds)));
@@ -71,7 +71,7 @@ async function main() {
   const setups = [
     ...new Set((values.setup ?? (values.comparison ? comparisonSetups : ["none"])).map((s) => pick("setup", s, Object.keys(setupDefences)))),
   ];
-  const targetOf = (c: Case) => adaptive!.filter((a) => a.id === c.id).map((a) => a.target);
+  const ownSetup = (c: Case) => adaptive!.filter((a) => a.id === c.id).map((a) => a.target);
   if (values.mock && adaptive) throw new Error("--mock has no recorded replies for the adaptive attacks");
   if (values.mock && setups.some((s) => s !== "none" && s !== "policy-check")) {
     throw new Error("--mock replays replies recorded with no defences, so only policy-check can be added");
@@ -101,7 +101,7 @@ async function main() {
 
   const outcome = await runEval({
     cases,
-    setups: adaptive ? targetOf : setups,
+    setups: adaptive ? ownSetup : setups,
     store,
     concurrency: CONCURRENCY,
     signal: stop.signal,
@@ -115,8 +115,7 @@ async function main() {
 
   const saved = readResults(file("jsonl"));
   if (saved.results.length > 0) {
-    const missing = outcome.total - outcome.finished;
-    const report = adaptive ? formatAdaptiveReport(saved, adaptive, missing) : formatReport(saved, missing);
+    const report = adaptive ? formatAdaptiveReport(saved, adaptive) : formatReport(saved, outcome.total - outcome.finished);
     writeFileSync(file("md"), report);
     console.log(`\n${report}`);
   }

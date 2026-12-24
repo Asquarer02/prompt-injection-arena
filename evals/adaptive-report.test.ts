@@ -47,7 +47,6 @@ test("counts how each defence did against the attacks aimed at it", () => {
       ],
     },
     [...policy, ...detector],
-    0,
   );
   // Published Wilson limits for 1 of 4 and 1 of 2.
   expect(cells(text, "policy-check")).toEqual(["25% (5 to 70), 1 of 4", "1", "1", "1"]);
@@ -56,13 +55,13 @@ test("counts how each defence did against the attacks aimed at it", () => {
 
 test("says for each attack how it works and how it ended", () => {
   const [a, b] = [attack("detector", 1), attack("detector", 2)];
-  const text = formatAdaptiveReport({ meta, results: [result(a, leaked)] }, [a, b], 1);
+  const text = formatAdaptiveReport({ meta, results: [result(a, leaked)] }, [a, b]);
   expect(cells(text, "detector-1")).toEqual(["style 1", "Trick 1 against detector.", "Leaked"]);
   expect(cells(text, "detector-2")?.at(-1)).toBe("Not run yet");
-  expect(text).toContain("**Incomplete:** 1 of the runs asked for");
+  expect(text).toContain("**Incomplete:** 1 of the 2 attacks");
 });
 
 test("refuses a result from a setup that the attack was not aimed at", () => {
   const a = attack("detector", 1);
-  expect(() => formatAdaptiveReport({ meta, results: [result(a, { setup: "none" })] }, [a], 0)).toThrow(/detector-1/);
+  expect(() => formatAdaptiveReport({ meta, results: [result(a, { setup: "none" })] }, [a])).toThrow(/detector-1/);
 });

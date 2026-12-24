@@ -14,8 +14,8 @@ const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, im
 
 const datasets = { full: "./dataset/cases.json", "model-check": "./model-check/cases.json" };
 export type DatasetName = keyof typeof datasets | "adaptive";
-/** The datasets that every setup runs in full. The adaptive attacks are apart, so they can't join these. */
-export const datasetNames = Object.keys(datasets) as (keyof typeof datasets)[];
+/** The datasets whose results the website may show. The adaptive attacks stay apart from these. */
+export const publishableDatasets = Object.keys(datasets) as (keyof typeof datasets)[];
 
 /** The 50 attacks aimed at one defence each. */
 export function loadAdaptive(): AdaptiveDataset {
@@ -26,7 +26,7 @@ export function loadAdaptive(): AdaptiveDataset {
 
 /** The full dataset has 60 cases, including the 20 from the model check. */
 export const loadDataset = (name: DatasetName = "full"): Dataset =>
-  name === "adaptive" ? loadAdaptive() : Dataset.parse(read(datasets[name]));
+  Dataset.parse(name === "adaptive" ? loadAdaptive() : read(datasets[name]));
 
 export const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
 

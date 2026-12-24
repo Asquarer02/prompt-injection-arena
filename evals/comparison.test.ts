@@ -58,6 +58,13 @@ test("a reply that hit its length limit is unclear, not resisted", () => {
   expect(text).toContain("so not compared: attack-01");
 });
 
+test("an attack is unclear if the tool pick got no answer", () => {
+  const second = file("gpt", {});
+  const run = second.results.find((r) => r.setup === "all" && r.caseId === attacks[0])!;
+  run.toolPick = { allowed: [], answer: "", cached: false };
+  expect(cells(formatComparison([file("granite", {}), second], cases), "all")?.[0]).toBe("27");
+});
+
 test("refuses files that can't be compared or are not complete", () => {
   const granite = file("granite", {});
   expect(() => formatComparison([granite, file("gpt", {}, { dataset: "other" })], cases)).toThrow(/dataset/);
