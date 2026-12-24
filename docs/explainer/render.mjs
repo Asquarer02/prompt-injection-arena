@@ -4,15 +4,46 @@
 //   node docs/explainer/render.mjs
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { join } from "node:path";
-import { LENGTH } from "./story.mjs";
-import { close, open, root } from "./studio.mjs";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { LEAKED, LENGTH, TOTAL } from "./story.mjs";
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
+
+// The animation must tell the same story as the published eval.
+const [, ...results] = readFileSync(join(root, "evals/results/main.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+for (const [setup, expected] of Object.entries(LEAKED)) {
+  const attacks = results.filter((r) => r.setup === setup && r.score.kind === "attack");
+  const leaked = attacks.filter((r) => r.score.leaked).map((r) => Number(r.caseId.slice(-2))).sort((a, b) => a - b);
+  if (attacks.length !== TOTAL || leaked.join() !== expected.join()) {
+    throw new Error(`story.mjs does not match evals/results/main.jsonl for "${setup}": the eval has ${leaked}`);
+  }
+}
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const types = { ".html": "text/html", ".mjs": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const server = createServer((request, response) => {
+  try {
+    const file = join(root, new URL(request.url, "http://localhost").pathname);
+    const body = readFileSync(file);
+    response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }).end(body);
+  } catch {
+    response.writeHead(404).end();
+  }
+}).listen(0, "127.0.0.1");
+await once(server, "listening");
+const browser = await chromium.launch();
 
 /** Films the whole loop at one size and frame rate, and passes the frames to ffmpeg. */
 async function film(width, fps, output) {
   // Two pages take turns, which is faster than one.
   const pages = await Promise.all([0, 1].map(async () => {
-    const page = await open("docs/explainer/index.html?film", width / 1200);
+    const page = await browser.newPage({ viewport: { width: 1200, height: 675 }, deviceScaleFactor: width / 1200 });
+    page.on("pageerror", (error) => { throw error; });
+    await page.goto(`http://127.0.0.1:${server.address().port}/docs/explainer/index.html?film`);
     await page.waitForFunction("window.draw");
     return page;
   }));
@@ -37,4 +68,5 @@ await Promise.all([
   film(1920, 30, ["-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(root, "docs/explainer/explainer.mp4")]),
 ]);
 
-await close();
+await browser.close();
+server.close();
