@@ -16,6 +16,7 @@ import { paced } from "./pace.ts";
 import { formatReport } from "./report.ts";
 import { openResults, readResults } from "./results.ts";
 import { datasetId, datasetNames, hash, liveDetector, liveModel, loadAdaptive, loadDataset, recordedModel } from "./setup.ts";
+import { maxTokensFor } from "./token-cap.ts";
 
 // Workers AI allows 300 text generation requests a minute. This leaves room for other work on the account.
 const REQUESTS_PER_MINUTE = 200;
@@ -84,9 +85,10 @@ async function main() {
   if (!/^[\w.-]+$/.test(name)) throw new Error("--name can only use letters, digits, dots, dashes and underscores");
   const file = (extension: string) => fileURLToPath(new URL(`./results/${name}.${extension}`, import.meta.url));
 
+  const maxTokens = live && maxTokensFor(model);
   const store = openResults(
     file("jsonl"),
-    { model, dataset: datasetId(datasetName), version: codeVersion() },
+    { model, dataset: datasetId(datasetName), version: codeVersion(), ...(maxTokens && { maxTokens }) },
     // Every key the evals may use, so that none can end up in a file that gets committed.
     ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "GROQ_API_KEY"].flatMap((k) => process.env[k] ?? []),
   );

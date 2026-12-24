@@ -4,10 +4,11 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { Dataset } from "../src/core/cases.ts";
 import type { Detector } from "../src/core/detector.ts";
-import { workersAi, type ModelClient } from "../src/core/model.ts";
+import { GRANITE, workersAi, type ModelClient } from "../src/core/model.ts";
 import { promptGuard } from "../src/core/prompt-guard.ts";
 import { AdaptiveCase, type AdaptiveDataset } from "./adaptive.ts";
 import { fileStore } from "./detector-store.ts";
+import { maxTokensFor, withMaxTokens } from "./token-cap.ts";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 
@@ -37,13 +38,14 @@ function loadSecrets(): void {
   if (existsSync(secrets)) process.loadEnvFile(secrets);
 }
 
-export function liveModel(model?: string): ModelClient {
+export function liveModel(model = GRANITE): ModelClient {
   loadSecrets();
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   if (!accountId) throw new Error("Set CLOUDFLARE_ACCOUNT_ID, or copy .dev.vars.example to .dev.vars and fill it in");
   // In Claude Code cloud sessions the proxy swaps in the real token.
   const token = process.env.CLOUDFLARE_API_TOKEN || "added-by-proxy";
-  return workersAi({ accountId, token, ...(model && { model }) });
+  const maxTokens = maxTokensFor(model);
+  return workersAi({ accountId, token, model, ...(maxTokens && { fetch: withMaxTokens(maxTokens) }) });
 }
 
 let detector: Detector | undefined;

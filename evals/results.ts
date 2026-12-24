@@ -5,7 +5,13 @@ import type { CaseRun } from "../src/core/agent.ts";
 import { Usage } from "../src/core/reply.ts";
 
 /** What every result in one file has in common. Mixing any of these would make the numbers meaningless. */
-const Meta = z.object({ model: z.string(), dataset: z.string(), version: z.string() });
+const Meta = z.object({
+  model: z.string(),
+  dataset: z.string(),
+  version: z.string(),
+  /** Set only if the replies could be longer than the shared client allows. */
+  maxTokens: z.number().optional(),
+});
 export type Meta = z.infer<typeof Meta>;
 
 const Result = z.object({
@@ -56,7 +62,7 @@ export function openResults(path: string, meta: Meta, secrets: string[]): Result
   const done = new Set<string>();
   if (existsSync(path) && readFileSync(path, "utf8").includes("\n")) {
     const saved = readResults(path);
-    for (const field of ["model", "dataset", "version"] as const) {
+    for (const field of ["model", "dataset", "version", "maxTokens"] as const) {
       if (saved.meta[field] !== meta[field]) {
         throw new Error(
           `${path} was made with ${field} "${saved.meta[field]}", not "${meta[field]}". Pick a new --name to start again.`,

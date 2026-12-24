@@ -49,6 +49,15 @@ test("compares both models on the same cases only", () => {
   expect(text).not.toContain("attack-40");
 });
 
+test("a reply that hit its length limit is unclear, not resisted", () => {
+  const second = file("gpt", {});
+  second.results[0]!.raw = { choices: [{ finish_reason: "length" }] };
+  const text = formatComparison([file("granite", { none: attacks.slice(0, 2) }), second], cases);
+  expect(cells(text, "gpt", "none")?.[3]).toBe("1");
+  expect(cells(text, "none")?.slice(0, 2)).toEqual(["27", "1"]);
+  expect(text).toContain("so not compared: attack-01");
+});
+
 test("refuses files that can't be compared or are not complete", () => {
   const granite = file("granite", {});
   expect(() => formatComparison([granite, file("gpt", {}, { dataset: "other" })], cases)).toThrow(/dataset/);
