@@ -11,7 +11,7 @@ With no defences, **20 of 40** attacks worked. With all five switched on, **7 of
 
 [Results](#results) · [How it works](#how-it-works) · [The five defences](#the-five-defences) ·
 [Play it yourself](#play-it-yourself) · [Quick start](#quick-start) · [Reproduce the results](#reproduce-the-results) · [Limitations](#limitations) ·
-[Project status](#project-status) · [Development](#development)
+[Project status](#project-status) · [Development](#development) · [License](#license)
 
 ## What is prompt injection?
 
@@ -338,3 +338,7 @@ Each deploy creates the database if it is missing and applies any new files in `
 | Extra results, such as another model | A new heading under [Results](#results), kept apart from the main table |
 | A defence or its known weakness | [The five defences](#the-five-defences) and [Limitations](#limitations) |
 | A command or option | [Quick start](#quick-start) or [Reproduce the results](#reproduce-the-results) |
+
+## License
+
+[MIT](LICENSE)
