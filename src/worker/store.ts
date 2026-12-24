@@ -1,7 +1,13 @@
 import { DailyLimitError } from "../core/model.ts";
 import { DAY, type DetectorStore } from "../core/prompt-guard.ts";
+import {
+  DETECTOR_CALLS_PER_DAY,
+  DETECTOR_CALLS_PER_VISITOR,
+  RUNS_PER_DAY,
+  RUNS_PER_VISITOR,
+  type VisitorEmail,
+} from "../shared/play.ts";
 import type { Database } from "./env.ts";
-import { DETECTOR_CALLS_PER_DAY, RUNS_PER_DAY, RUNS_PER_VISITOR, type VisitorEmail } from "../shared/play.ts";
 
 // Everything the Worker keeps in D1. Each limit is checked and counted in one statement, so that
 // visitors who arrive together can't slip past it.
@@ -12,6 +18,13 @@ const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 export async function isSwitchedOn(db: Database): Promise<boolean> {
   const row = await db.prepare("SELECT value FROM settings WHERE name = 'live_play'").first<{ value: string }>();
   return row?.value === "on";
+}
+
+/** A visitor's name in the database: a hash of their address with the day's salt. */
+async function visitorId(db: Database, day: string, address: string): Promise<string> {
+  const row = await db.prepare("SELECT salt FROM visitor_salts WHERE day = ?").bind(day).first<{ salt: string }>();
+  if (!row) throw new Error("The day's salt is missing");
+  return hash(`${row.salt} ${address}`);
 }
 
 /** Counts a run towards this visitor's limit for today. False if they have none left. */
@@ -25,13 +38,23 @@ export async function takeVisitorRun(db: Database, time: number, address: string
     await db.prepare("DELETE FROM visitor_runs WHERE day < ?").bind(day).run();
     await db.prepare("DELETE FROM visitor_salts WHERE day < ?").bind(day).run();
   }
-  const row = await db.prepare("SELECT salt FROM visitor_salts WHERE day = ?").bind(day).first<{ salt: string }>();
-  if (!row) throw new Error("Today's salt is missing");
   const { meta } = await db
     .prepare(
       "INSERT INTO visitor_runs (day, visitor, used) VALUES (?, ?, 1) ON CONFLICT (day, visitor) DO UPDATE SET used = used + 1 WHERE used < ?",
     )
-    .bind(day, await hash(`${row.salt} ${address}`), RUNS_PER_VISITOR)
+    .bind(day, await visitorId(db, day, address), RUNS_PER_VISITOR)
+    .run();
+  return meta.changes > 0;
+}
+
+/** Counts a detector check towards this visitor's limit, on a run already counted at `time`. False if they have none left. */
+export async function takeVisitorCheck(db: Database, time: number, address: string): Promise<boolean> {
+  const day = dayOf(time);
+  const { meta } = await db
+    .prepare(
+      "UPDATE visitor_runs SET detector_checks = detector_checks + 1 WHERE day = ? AND visitor = ? AND detector_checks < ?",
+    )
+    .bind(day, await visitorId(db, day, address), DETECTOR_CALLS_PER_VISITOR)
     .run();
   return meta.changes > 0;
 }
@@ -61,13 +84,25 @@ export async function runsLeft(db: Database, time: number): Promise<number> {
   return RUNS_PER_DAY - (row?.used ?? 0);
 }
 
-/** Counts the last 24 hours, as Groq does, not the calendar day. */
-export async function detectorCallsLeft(db: Database, time: number): Promise<number> {
+/** Reads one row, because anyone can ask for the status as often as they like. */
+export async function detectorHasCalls(db: Database, time: number): Promise<boolean> {
   const row = await db
-    .prepare("SELECT COUNT(*) AS calls FROM detector_calls WHERE time > ?")
+    .prepare("SELECT value FROM settings WHERE name = 'detector_full_until'")
+    .first<{ value: string }>();
+  return !row || time >= Number(row.value);
+}
+
+/** Saves when the next call is free if none are left. Counts the last 24 hours, as Groq does, not the calendar day. */
+async function noteIfDetectorFull(db: Database, time: number): Promise<void> {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS calls, MIN(time) AS oldest FROM detector_calls WHERE time > ?")
     .bind(time - DAY)
-    .first<{ calls: number }>();
-  return DETECTOR_CALLS_PER_DAY - (row?.calls ?? 0);
+    .first<{ calls: number; oldest: number }>();
+  if (!row || row.calls < DETECTOR_CALLS_PER_DAY) return;
+  await db
+    .prepare("INSERT OR REPLACE INTO settings (name, value) VALUES ('detector_full_until', ?)")
+    .bind(String(row.oldest + DAY))
+    .run();
 }
 
 export function detectorStore(db: Database): DetectorStore {
@@ -93,6 +128,7 @@ export function detectorStore(db: Database): DetectorStore {
         )
         .bind(time, time - DAY, DETECTOR_CALLS_PER_DAY)
         .run();
+      await noteIfDetectorFull(db, time);
       if (meta.changes === 0) throw new DailyLimitError("The site's detector checks are used up for now");
       await db
         .prepare("DELETE FROM detector_calls WHERE time <= ?")

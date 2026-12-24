@@ -23,12 +23,13 @@ import { liveDetector, workersAiBinding, type LiveOptions } from "./clients.ts";
 import type { Env } from "./env.ts";
 import {
   closeToday,
-  detectorCallsLeft,
+  detectorHasCalls,
   isSwitchedOn,
   refundRun,
   runsLeft,
   saveAttack,
   takeRun,
+  takeVisitorCheck,
   takeVisitorRun,
 } from "./store.ts";
 
@@ -96,10 +97,10 @@ export function livePlay(inbox: BaseInbox, options: LiveOptions) {
   app.get("/", async (c) => {
     c.header("cache-control", "no-store");
     if (!(await isSwitchedOn(c.env.DB))) return c.json({ state: "off", detector: false } satisfies PlayStatus);
-    const [runs, calls] = await Promise.all([runsLeft(c.env.DB, now()), detectorCallsLeft(c.env.DB, now())]);
+    const [runs, hasCalls] = await Promise.all([runsLeft(c.env.DB, now()), detectorHasCalls(c.env.DB, now())]);
     return c.json({
       state: runs > 0 ? "open" : "closed",
-      detector: Boolean(c.env.GROQ_API_KEY) && calls > 0,
+      detector: Boolean(c.env.GROQ_API_KEY) && hasCalls,
     } satisfies PlayStatus);
   });
 
@@ -129,7 +130,7 @@ export function livePlay(inbox: BaseInbox, options: LiveOptions) {
     try {
       const run = await runCase(live, { secret, baseInbox, cases: [] }, workersAiBinding(c.env), {
         defences,
-        detector: liveDetector(c.env, options),
+        detector: liveDetector(c.env, options, () => takeVisitorCheck(c.env.DB, time, visitor)),
       });
       // A lost copy should not cost the visitor their result.
       const saved =

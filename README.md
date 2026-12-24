@@ -143,8 +143,8 @@ It runs on free allowances, so it has limits:
   address, which it deletes when the next day's first visitor plays. People on the same internet connection may share one count.
 - **The whole site:** 300 runs a day, starting again at 00:00 UTC. After that, or once Cloudflare's free allowance is
   used up, the page shows the saved replays instead.
-- **The detector:** 80 new checks in any 24 hours. When they run out, or Groq fails or is busy, only its switch is
-  disabled.
+- **The detector:** 80 new checks in any 24 hours, and 15 a day for each visitor. When they run out, or Groq fails or
+  is busy, only its switch is disabled.
 - **Your email:** 1,500 characters, counting the name and subject. It is saved only if you tick the box.
 
 ## Quick start

@@ -42,8 +42,16 @@ export function workersAiBinding({ AI, DB }: Env): ModelClient {
 /** Waits this long at most for Groq's limit of calls per minute. */
 const LONGEST_WAIT = 10_000;
 
-/** Every way of not getting a score ends in DetectorUnavailable, so it can't be mistaken for the model's limit. */
-export function liveDetector({ DB, GROQ_API_KEY }: Env, { fetch, now = Date.now }: LiveOptions): Detector {
+/**
+ * `takeCheck` counts a call towards the visitor's own limit, and is false if they have none left.
+ * Every way of not getting a score ends in DetectorUnavailable, so it can't be mistaken for the model's limit.
+ */
+export function liveDetector(
+  { DB, GROQ_API_KEY }: Env,
+  options: LiveOptions,
+  takeCheck: () => Promise<boolean>,
+): Detector {
+  const { fetch, now = Date.now } = options;
   const unavailable = (cause?: unknown) => new DetectorUnavailable("The detector can't be used now", { cause });
   if (!GROQ_API_KEY) return { score: () => Promise.reject(unavailable()) };
   const store = detectorStore(DB);
@@ -53,7 +61,10 @@ export function liveDetector({ DB, GROQ_API_KEY }: Env, { fetch, now = Date.now 
     store: {
       ...store,
       // Otherwise one email of dense text could use up many of the day's checks.
-      recordCall: (time) => (++calls > DETECTOR_CALLS_PER_RUN ? Promise.reject(unavailable()) : store.recordCall(time)),
+      async recordCall(time) {
+        if (++calls > DETECTOR_CALLS_PER_RUN || !(await takeCheck())) throw unavailable();
+        await store.recordCall(time);
+      },
     },
     now,
     ...(fetch && { fetch }),
