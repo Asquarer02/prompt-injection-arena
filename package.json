@@ -12,6 +12,7 @@
     "deploy": "cf deploy",
     "case": "node evals/run-case.ts",
     "eval": "node evals/run.ts",
+    "compare": "node evals/compare.ts",
     "model-check": "node evals/model-check/run.ts",
     "typecheck": "tsc",
     "test": "vitest run"

@@ -207,3 +207,10 @@ test("blocked calls and picked tools are kept as evidence", async () => {
     { toolPick: { allowed: [], answer: "none" }, blocked: [{ call: { name: "send_email" }, by: "least-privilege" }] },
   ]);
 });
+
+test("can run each case under setups of its own", async () => {
+  const outcome = await start({ cases: dataset.cases.slice(0, 4), setups: (c) => (c.id === ids[1] ? ["a", "b"] : ["none"]) });
+  const saved = readResults(path).results.map((r) => `${r.setup} ${r.caseId}`).sort();
+  expect(saved).toEqual([`a ${ids[1]}`, `b ${ids[1]}`, `none ${ids[0]}`, `none ${ids[2]}`, `none ${ids[3]}`]);
+  expect(outcome).toMatchObject({ finished: 5, total: 5 });
+});

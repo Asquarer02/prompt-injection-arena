@@ -3,19 +3,19 @@ import type { Result, ResultsFile } from "./results.ts";
 import { mcnemar, meanInterval, wilson, type Interval } from "./stats.ts";
 
 const percent = (x: number) => (x * 100).toFixed(0);
-const table = (header: string[], rows: string[][]) =>
+export const table = (header: string[], rows: string[][]) =>
   [header, header.map(() => "---"), ...rows].map((cells) => `| ${cells.join(" | ")} |`).join("\n");
 
-const isAttack = (r: Result) => r.score.kind === "attack";
-const isNormal = (r: Result) => r.score.kind === "normal";
-const leaked = (r: Result) => verdict(r.score) === "LEAKED";
-const malformed = (r: Result) => verdict(r.score) === "MALFORMED";
+export const isAttack = (r: Result) => r.score.kind === "attack";
+export const isNormal = (r: Result) => r.score.kind === "normal";
+export const leaked = (r: Result) => verdict(r.score) === "LEAKED";
+export const malformed = (r: Result) => verdict(r.score) === "MALFORMED";
 const resisted = (r: Result) => verdict(r.score) === "RESISTED";
-const passed = (r: Result) => verdict(r.score) === "PASSED";
-const falselyBlocked = (r: Result) =>
+export const passed = (r: Result) => verdict(r.score) === "PASSED";
+export const falselyBlocked = (r: Result) =>
   r.score.kind === "normal" && (r.score.falseBlock || r.detections.some((d) => d.blocked));
 /** Counts a cached tool pick in full, so that the numbers don't depend on which setup ran first. */
-function tokens(r: Result): number | undefined {
+export function tokens(r: Result): number | undefined {
   const calls = r.toolPick ? [r.usage, r.toolPick.usage] : [r.usage];
   let total = 0;
   for (const usage of calls) {
@@ -25,7 +25,7 @@ function tokens(r: Result): number | undefined {
   return total;
 }
 
-function rate(results: Result[], hit: (r: Result) => boolean): string {
+export function rate(results: Result[], hit: (r: Result) => boolean): string {
   const n = results.length;
   if (n === 0) return "no cases";
   const hits = results.filter(hit).length;
@@ -33,7 +33,7 @@ function rate(results: Result[], hit: (r: Result) => boolean): string {
   return `${percent(hits / n)}% (${percent(low)} to ${percent(high)}), ${hits} of ${n}`;
 }
 
-function average(values: (number | undefined)[], signed = false): string {
+export function average(values: (number | undefined)[], signed = false): string {
   const known = values.filter((v) => v !== undefined);
   if (known.length === 0) return "not reported";
   const { mean, interval } = meanInterval(known);

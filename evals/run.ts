@@ -1,18 +1,21 @@
 // Runs cases under one or more setups, saves each result as it finishes and prints a report.
 // Run the same command again to resume.
-// Usage: npm run eval -- [--setup <name>]... [--case <id>]... [--dataset full|model-check]
-//                        [--name <results name>] [--model <Workers AI model>] [--mock]
+// Usage: npm run eval -- [--setup <name>]... [--case <id>]... [--dataset full|model-check|adaptive]
+//                        [--comparison] [--name <results name>] [--model <Workers AI model>] [--mock]
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { runCase } from "../src/core/agent.ts";
+import type { Case } from "../src/core/cases.ts";
 import { defenceNames, type Defence } from "../src/core/defences.ts";
+import { formatAdaptiveReport } from "./adaptive-report.ts";
+import { comparisonCases, comparisonSetups } from "./comparison.ts";
 import { runEval } from "./eval.ts";
 import { verdict } from "./format.ts";
 import { paced } from "./pace.ts";
 import { formatReport } from "./report.ts";
 import { openResults, readResults } from "./results.ts";
-import { datasetId, datasetNames, hash, liveDetector, liveModel, loadDataset, recordedModel } from "./setup.ts";
+import { datasetId, datasetNames, hash, liveDetector, liveModel, loadAdaptive, loadDataset, recordedModel } from "./setup.ts";
 
 // Workers AI allows 300 text generation requests a minute. This leaves room for other work on the account.
 const REQUESTS_PER_MINUTE = 200;
@@ -27,9 +30,11 @@ const setupDefences: Record<string, readonly Defence[]> = {
 
 const { values } = parseArgs({
   options: {
-    setup: { type: "string", multiple: true, default: ["none"] },
+    setup: { type: "string", multiple: true },
     case: { type: "string", multiple: true, default: [] },
     dataset: { type: "string" },
+    // Runs only the cases and setups that the second model is compared on.
+    comparison: { type: "boolean", default: false },
     name: { type: "string" },
     model: { type: "string" },
     mock: { type: "boolean", default: false },
@@ -51,12 +56,22 @@ function codeVersion(): string {
 
 async function main() {
   // Recorded replies exist only for the model-check cases.
-  const datasetName = pick("dataset", values.dataset ?? (values.mock ? "model-check" : "full"), datasetNames);
+  const datasetName = pick("dataset", values.dataset ?? (values.mock ? "model-check" : "full"), [...datasetNames, "adaptive"]);
   const dataset = loadDataset(datasetName);
   const caseIds = dataset.cases.map((c) => c.id);
   const wanted = new Set(values.case.map((id) => pick("case", id, caseIds)));
-  const cases = dataset.cases.filter((c) => wanted.size === 0 || wanted.has(c.id));
-  const setups = [...new Set(values.setup.map((s) => pick("setup", s, Object.keys(setupDefences))))];
+  if (values.comparison && datasetName !== "full") throw new Error("--comparison only works with the full dataset");
+  const cases = (values.comparison ? comparisonCases(dataset.cases) : dataset.cases).filter(
+    (c) => wanted.size === 0 || wanted.has(c.id),
+  );
+  // Each adaptive attack runs only against the defence it was written to beat.
+  const adaptive = datasetName === "adaptive" ? loadAdaptive().cases : undefined;
+  if (adaptive && values.setup) throw new Error("The adaptive attacks choose their own setups, so leave out --setup");
+  const setups = [
+    ...new Set((values.setup ?? (values.comparison ? comparisonSetups : ["none"])).map((s) => pick("setup", s, Object.keys(setupDefences)))),
+  ];
+  const targetOf = (c: Case) => adaptive!.filter((a) => a.id === c.id).map((a) => a.target);
+  if (values.mock && adaptive) throw new Error("--mock has no recorded replies for the adaptive attacks");
   if (values.mock && setups.some((s) => s !== "none" && s !== "policy-check")) {
     throw new Error("--mock replays replies recorded with no defences, so only policy-check can be added");
   }
@@ -65,7 +80,7 @@ async function main() {
   const modelFor = (caseId: string) => live ?? recordedModel(caseId);
   const model = modelFor(caseIds[0]!).model;
 
-  const name = values.name ?? (values.mock ? "mock" : model.split("/").at(-1)!);
+  const name = values.name ?? (values.mock ? "mock" : adaptive ? "adaptive" : model.split("/").at(-1)!);
   if (!/^[\w.-]+$/.test(name)) throw new Error("--name can only use letters, digits, dots, dashes and underscores");
   const file = (extension: string) => fileURLToPath(new URL(`./results/${name}.${extension}`, import.meta.url));
 
@@ -84,7 +99,7 @@ async function main() {
 
   const outcome = await runEval({
     cases,
-    setups,
+    setups: adaptive ? targetOf : setups,
     store,
     concurrency: CONCURRENCY,
     signal: stop.signal,
@@ -98,7 +113,8 @@ async function main() {
 
   const saved = readResults(file("jsonl"));
   if (saved.results.length > 0) {
-    const report = formatReport(saved, outcome.total - outcome.finished);
+    const missing = outcome.total - outcome.finished;
+    const report = adaptive ? formatAdaptiveReport(saved, adaptive, missing) : formatReport(saved, missing);
     writeFileSync(file("md"), report);
     console.log(`\n${report}`);
   }

@@ -20,7 +20,7 @@ export function loadPublished(): PublishedEval[] {
   return readList().map((entry) => {
     const file = readResults(resultsFile(entry));
     const name = datasetNames.find((n) => datasetId(n) === file.meta.dataset);
-    if (!name) throw new Error(`${entry.name} was made with dataset ${file.meta.dataset}, which has changed since`);
+    if (!name) throw new Error(`${entry.name} was made with dataset ${file.meta.dataset}, which has changed since or is not for the website`);
     return publish(entry, file, loadDataset(name));
   });
 }

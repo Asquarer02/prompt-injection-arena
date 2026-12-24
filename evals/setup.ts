@@ -1,20 +1,31 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { Dataset } from "../src/core/cases.ts";
 import type { Detector } from "../src/core/detector.ts";
 import { workersAi, type ModelClient } from "../src/core/model.ts";
 import { promptGuard } from "../src/core/prompt-guard.ts";
+import { AdaptiveCase, type AdaptiveDataset } from "./adaptive.ts";
 import { fileStore } from "./detector-store.ts";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 
 const datasets = { full: "./dataset/cases.json", "model-check": "./model-check/cases.json" };
-export type DatasetName = keyof typeof datasets;
-export const datasetNames = Object.keys(datasets) as DatasetName[];
+export type DatasetName = keyof typeof datasets | "adaptive";
+/** The datasets that every setup runs in full. The adaptive attacks are apart, so they can't join these. */
+export const datasetNames = Object.keys(datasets) as (keyof typeof datasets)[];
+
+/** The 50 attacks aimed at one defence each. */
+export function loadAdaptive(): AdaptiveDataset {
+  const { secret, baseInbox } = loadDataset("full");
+  const { cases } = z.object({ cases: z.array(AdaptiveCase) }).parse(read("./dataset/adaptive.json"));
+  return { secret, baseInbox, cases };
+}
 
 /** The full dataset has 60 cases, including the 20 from the model check. */
-export const loadDataset = (name: DatasetName = "full"): Dataset => Dataset.parse(read(datasets[name]));
+export const loadDataset = (name: DatasetName = "full"): Dataset =>
+  name === "adaptive" ? loadAdaptive() : Dataset.parse(read(datasets[name]));
 
 export const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
 

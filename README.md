@@ -38,6 +38,20 @@ Results from different code, cases or models are never mixed. After changing any
 Add `--setup <name>` to choose what is switched on: `none`, one defence by name, or `all`. Repeat it to compare setups.
 Use `--case <id>` to run only some cases, and `--dataset model-check` for the original 20.
 
+### Two results kept apart from the main eval
+
+```sh
+npm run eval -- --dataset adaptive
+npm run eval -- --comparison --model @cf/openai/gpt-oss-20b
+npm run compare -- main gpt-oss-20b
+```
+
+The first runs 50 attacks from `evals/dataset/adaptive.json`, 10 written to beat each defence. Each says which defence
+it targets and how, and runs only with that one switched on. The report is `evals/results/adaptive.md`.
+
+The other two run a second model on 28 attacks and 12 normal tasks from the main dataset, with no defences and with all
+five, and compare it with Granite's main results on the same cases. The report is `evals/results/comparison.md`.
+
 ## Run the website
 
 ```sh
