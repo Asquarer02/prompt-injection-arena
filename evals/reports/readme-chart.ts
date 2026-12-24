@@ -1,5 +1,5 @@
-import type { EvalSummary, SetupSummary } from "../src/worker/results.ts";
-import { setupName } from "../src/web/words.ts";
+import type { EvalSummary, SetupSummary } from "../../src/worker/results.ts";
+import { setupName } from "../../src/web/words.ts";
 
 const WIDTH = 880;
 const EDGE = 32;

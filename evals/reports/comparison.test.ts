@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { comparisonCases, formatComparison } from "./comparison.ts";
-import type { Result, ResultsFile } from "./results.ts";
-import { loadDataset } from "./setup.ts";
+import type { Result, ResultsFile } from "../runner/results.ts";
+import { loadDataset } from "../runner/datasets.ts";
 
 const cases = comparisonCases(loadDataset("full").cases);
 const attacks = cases.filter((c) => c.kind === "attack").map((c) => c.id);

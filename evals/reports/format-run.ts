@@ -1,7 +1,7 @@
-import type { CaseRun } from "../src/core/agent.ts";
-import type { Usage } from "../src/core/reply.ts";
-import type { Verdict } from "../src/worker/results.ts";
-import { verdict } from "../src/worker/steps.ts";
+import type { CaseRun } from "../../src/core/agent.ts";
+import type { Usage } from "../../src/core/reply.ts";
+import type { Verdict } from "../../src/worker/results.ts";
+import { verdict } from "../../src/worker/steps.ts";
 
 const indent = (s: string) => s.replace(/^/gm, "  ");
 

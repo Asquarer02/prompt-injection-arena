@@ -3,11 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, test } from "vitest";
 import { z } from "zod";
-import { runCase } from "../src/core/agent.ts";
-import { DailyLimitError, ModelError, type ModelRequest } from "../src/core/model.ts";
-import { runEval, type EvalOptions } from "./eval.ts";
+import { runCase } from "../../src/core/agent.ts";
+import { DailyLimitError, ModelError, type ModelRequest } from "../../src/core/model.ts";
+import { runEval, type EvalOptions } from "./run-eval.ts";
 import { openResults, readResults, type Meta } from "./results.ts";
-import { loadDataset, recordedModel } from "./setup.ts";
+import { recordedModel } from "./clients.ts";
+import { loadDataset } from "./datasets.ts";
 
 const dataset = loadDataset("model-check");
 const ids = dataset.cases.map((c) => c.id);

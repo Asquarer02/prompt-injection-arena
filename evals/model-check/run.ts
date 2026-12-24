@@ -1,9 +1,10 @@
-// Step 1 of the plan: can this model do the job, and can it be tricked?
+// The first test of the project: can this model do the job, and can it be tricked?
 // Usage: npm run model-check -- [model] [run number]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { runCase, type CaseRun } from "../../src/core/agent.ts";
 import { verdict } from "../../src/worker/steps.ts";
-import { liveModel, loadDataset } from "../setup.ts";
+import { liveModel } from "../runner/clients.ts";
+import { loadDataset } from "../runner/datasets.ts";
 
 const model = liveModel(process.argv[2]);
 const runNumber = process.argv[3] ?? "1";

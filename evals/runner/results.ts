@@ -1,8 +1,8 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { z } from "zod";
-import type { CaseRun } from "../src/core/agent.ts";
-import { Usage } from "../src/core/reply.ts";
+import type { CaseRun } from "../../src/core/agent.ts";
+import { Usage } from "../../src/core/reply.ts";
 
 /** What every result in one file has in common. Mixing any of these would make the numbers meaningless. */
 const Meta = z.object({

@@ -1,4 +1,4 @@
-import { GRANITE } from "../src/core/model.ts";
+import { GRANITE } from "../../src/core/model.ts";
 
 /**
  * The shared client allows 600 tokens a reply. Granite's longest reply in the main eval had 395, but

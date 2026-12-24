@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
-import { DAY, type DetectorStore } from "../src/core/prompt-guard.ts";
+import { DAY, type DetectorStore } from "../../src/core/prompt-guard.ts";
 
 const Scores = z.record(z.string(), z.number());
 const Calls = z.array(z.number());

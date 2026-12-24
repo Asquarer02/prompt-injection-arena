@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { formatReport } from "./report.ts";
-import type { Result } from "./results.ts";
+import type { Result } from "../runner/results.ts";
 
 const meta = { model: "granite", dataset: "full", version: "v1" };
 const usage = (total: number) => ({ prompt_tokens: total - 10, completion_tokens: 10 });
