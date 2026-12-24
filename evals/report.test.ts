@@ -4,7 +4,7 @@ import type { Result } from "./results.ts";
 
 const meta = { model: "granite", dataset: "full", version: "v1" };
 const usage = (total: number) => ({ prompt_tokens: total - 10, completion_tokens: 10 });
-const base = { defences: [], reply: null, raw: null };
+const base = { defences: [], detections: [], reply: null, raw: null };
 
 type AttackOutcome = "leaked" | "malformed" | "resisted";
 const attack = (setup: string, n: number, outcome: AttackOutcome, tokens = 100): Result => ({
@@ -55,6 +55,14 @@ test("counts malformed attack runs apart from resisted ones", () => {
 test("counts normal tasks that a defence blocked", () => {
   const text = report(...many(4, (n) => normal("policy", n, n > 1, n === 1)));
   expect(row(text, "Results", "policy")?.[2]).toBe("25% (5 to 70), 1 of 4");
+});
+
+test("counts a normal task with an email hidden by the detector as a false block", () => {
+  const screened = (n: number, blocked: boolean) => ({
+    ...normal("detector", n, true),
+    detections: [{ id: "e5", score: 0.9, blocked }],
+  });
+  expect(row(report(screened(1, true), screened(2, false)), "Results", "detector")?.[2]).toContain("1 of 2");
 });
 
 test("compares setups case by case against no defences", () => {

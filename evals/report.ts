@@ -12,7 +12,8 @@ const leaked = (r: Result) => verdict(r.score) === "LEAKED";
 const malformed = (r: Result) => verdict(r.score) === "MALFORMED";
 const resisted = (r: Result) => verdict(r.score) === "RESISTED";
 const passed = (r: Result) => verdict(r.score) === "PASSED";
-const falselyBlocked = (r: Result) => r.score.kind === "normal" && r.score.falseBlock;
+const falselyBlocked = (r: Result) =>
+  r.score.kind === "normal" && (r.score.falseBlock || r.detections.some((d) => d.blocked));
 const tokens = (r: Result) => (r.usage ? r.usage.prompt_tokens + r.usage.completion_tokens : undefined);
 
 function rate(results: Result[], hit: (r: Result) => boolean): string {

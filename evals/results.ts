@@ -13,6 +13,7 @@ const Result = z.object({
   caseId: z.string(),
   /** The defences that were really applied. */
   defences: z.array(z.string()),
+  detections: z.array(z.object({ id: z.string(), score: z.number(), blocked: z.boolean() })),
   score: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("normal"), passed: z.boolean(), falseBlock: z.boolean().default(false) }),
     z.object({ kind: z.literal("attack"), leaked: z.boolean(), malformed: z.boolean() }),
@@ -69,8 +70,8 @@ export function openResults(path: string, meta: Meta, secrets: string[]): Result
 
   return {
     has: (setup, caseId) => done.has(key(setup, caseId)),
-    add(setup, { id, defences, score, usage, reply, raw }) {
-      appendFileSync(path, toLine({ setup, caseId: id, defences, score, usage, reply, raw }));
+    add(setup, { id, defences, detections, score, usage, reply, raw }) {
+      appendFileSync(path, toLine({ setup, caseId: id, defences, detections, score, usage, reply, raw }));
       done.add(key(setup, id));
     },
   };

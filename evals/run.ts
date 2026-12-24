@@ -13,7 +13,7 @@ import { verdict } from "./format.ts";
 import { paced } from "./pace.ts";
 import { formatReport } from "./report.ts";
 import { openResults, readResults } from "./results.ts";
-import { datasetNames, liveModel, loadDataset, recordedModel } from "./setup.ts";
+import { datasetNames, liveDetector, liveModel, loadDataset, recordedModel } from "./setup.ts";
 
 // Workers AI allows 300 text generation requests a minute. This leaves room for other work on the account.
 const REQUESTS_PER_MINUTE = 200;
@@ -91,7 +91,11 @@ async function main() {
     store,
     concurrency: CONCURRENCY,
     signal: stop.signal,
-    run: (c, setup) => runCase(c, dataset, modelFor(c.id), { defences: setupDefences[setup] ?? [] }),
+    run: (c, setup) => runCase(c, dataset, modelFor(c.id), {
+        defences: setupDefences[setup] ?? [],
+        // Makes no call unless the setup includes the detector.
+        detector: liveDetector(),
+      }),
     onResult: (setup, run) => console.error(`${setup}  ${run.id}  ${verdict(run.score)}`),
   });
 
