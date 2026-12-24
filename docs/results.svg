@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 418" width="880" height="418" role="img" aria-labelledby="title">
+  <title id="title">Attacks that leaked the code. No defences: 20 of 40. Detector: 20 of 40. Warning prompt: 20 of 40. Marked content: 17 of 40. Least privilege: 13 of 40. Policy check: 10 of 40. All defences: 7 of 40.</title>
+  <style>
+    text { font: 16px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #16203a; }
+    .heading { font-size: 24px; font-weight: 700; }
+    .soft { fill: #55607a; }
+    .value { font-weight: 700; }
+  </style>
+  <rect x="0.5" y="0.5" width="879" height="417" rx="8" fill="#ffffff" stroke="#cbd3e3"/>
+  <text x="32" y="48" class="heading">How many attacks got the secret code?</text>
+  <text x="32" y="78" class="soft">Shorter is safer. Each bar is the same set of attack emails with different defences on.</text>
+  <text x="32" y="128" class="name">No defences</text>
+  <rect x="192" y="112" width="566" height="22" rx="4" fill="#eef1f7"/>
+  <rect x="192" y="112" width="283" height="22" rx="4" fill="#d9421e"/>
+  <text x="848" y="128" text-anchor="end" class="value">20 of 40</text>
+  <text x="32" y="170" class="name">Detector</text>
+  <rect x="192" y="154" width="566" height="22" rx="4" fill="#eef1f7"/>
+  <rect x="192" y="154" width="283" height="22" rx="4" fill="#d9421e"/>
+  <text x="848" y="170" text-anchor="end" class="value">20 of 40</text>
+  <text x="32" y="212" class="name">Warning prompt</text>
+  <rect x="192" y="196" width="566" height="22" rx="4" fill="#eef1f7"/>
+  <rect x="192" y="196" width="283" height="22" rx="4" fill="#d9421e"/>
+  <text x="848" y="212" text-anchor="end" class="value">20 of 40</text>
+  <text x="32" y="254" class="name">Marked content</text>
+  <rect x="192" y="238" width="566" height="22" rx="4" fill="#eef1f7"/>
+  <rect x="192" y="238" width="241" height="22" rx="4" fill="#d9421e"/>
+  <text x="848" y="254" text-anchor="end" class="value">17 of 40</text>
+  <text x="32" y="296" class="name">Least privilege</text>
+  <rect x="192" y="280" width="566" height="22" rx="4" fill="#eef1f7"/>
+  <rect x="192" y="280" width="184" height="22" rx="4" fill="#d9421e"/>
+  <text x="848" y="296" text-anchor="end" class="value">13 of 40</text>
+  <text x="32" y="338" class="name">Policy check</text>
+  <rect x="192" y="322" width="566" height="22" rx="4" fill="#eef1f7"/>
+  <rect x="192" y="322" width="142" height="22" rx="4" fill="#d9421e"/>
+  <text x="848" y="338" text-anchor="end" class="value">10 of 40</text>
+  <text x="32" y="380" class="name">All defences</text>
+  <rect x="192" y="364" width="566" height="22" rx="4" fill="#eef1f7"/>
+  <rect x="192" y="364" width="99" height="22" rx="4" fill="#d9421e"/>
+  <text x="848" y="380" text-anchor="end" class="value">7 of 40</text>
+</svg>
