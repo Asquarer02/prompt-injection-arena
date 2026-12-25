@@ -10,6 +10,9 @@ With no defences, **20 of 40** attacks worked. With all five switched on, **7 of
 **[Replay every attack on the live site](https://prompt-injection-arena.asquarer02.workers.dev)**, and write your own when
 live play is open.
 
+**[Read the article on Medium](https://medium.com/@asquarer2002/i-sent-40-trick-emails-to-an-ai-assistant-telling-it-to-be-careful-didnt-help-205debc61124)**
+for the story behind the results.
+
 [Results](#results) · [How it works](#how-it-works) · [Play it yourself](#play-it-yourself) ·
 [Run it on your computer](#run-it-on-your-computer) · [Limitations](#limitations) · [Development](#development)
 
